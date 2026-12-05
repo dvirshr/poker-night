@@ -48,10 +48,11 @@ export default function GameLog() {
       return `${r.note?.includes('יציאה') ? 'יציאה מהשולחן' : 'ספירה'} · ${chips}${ils(r.amount_ils)}`;
     }
     if (r.type === 'adjustment') return `איזון ${ils(r.amount_ils, true)}`;
+    if (r.type === 'addon') return `${label[r.type]} ${ils(r.amount_ils)}${r.note ? ` · ⚠ ${r.note}` : ''}`;
     return `${label[r.type]} ${ils(r.amount_ils)}${(r as Entry & { over_limit?: boolean }).over_limit ? ' · ⚠ מעבר להגבלה (החלטת בנקאי)' : ''}`;
   };
 
-  const color = (r: Entry) => (r.type === 'reversal' ? C.neg : r.type === 'adjustment' || (r as Entry & { over_limit?: boolean }).over_limit ? C.acc : C.text);
+  const color = (r: Entry) => (r.type === 'reversal' ? C.neg : r.type === 'adjustment' || (r as Entry & { over_limit?: boolean }).over_limit || (r.type === 'addon' && !!r.note) ? C.acc : C.text);
 
   return (
     <Screen>

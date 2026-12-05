@@ -334,8 +334,10 @@ export default function Table() {
         totalIn={sheet ? tot(sheet).totalIn : 0}
         left={sheet ? rebuysLeft(sheet) : 0}
         blocked={sheet ? rebuyBlocked(sheet) : null}
-        addon={tour && game.addon_ils && game.addon_chips && sheet && !hasAddon(sheet) ? { ils: game.addon_ils, chips: game.addon_chips } : null}
-        onAddon={() => { enqueue({ game_id: id, player_id: sheet!, type: 'addon', amount_ils: game.addon_ils! }); setSheet(null); }}
+        addon={tour && game.addon_ils && game.addon_chips && sheet && !hasAddon(sheet)
+          ? { ils: game.addon_ils, chips: game.addon_chips, early: ['until_level', 'until_minutes', 'until_time'].includes(game.rebuy_policy) && windowOpen }
+          : null}
+        onAddon={early => { enqueue({ game_id: id, player_id: sheet!, type: 'addon', amount_ils: game.addon_ils!, note: early ? 'לפני סגירת חלון הריבאי (החלטת בנקאי)' : null }); setSheet(null); }}
         onOverride={amt => { enqueue({ game_id: id, player_id: sheet!, type: 'rebuy', amount_ils: amt, over_limit: true, note: 'מעבר להגבלה' }); setSheet(null); }}
         quick={game.quick_rebuys}
         canRebuy={!counting && !(sheet && tot(sheet).counted) && !(sheet && out(sheet))}
@@ -402,7 +404,7 @@ function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void
 function PlayerSheet(p: {
   open: boolean; onClose: () => void; name: string; entries: Entry[]; totalIn: number; left: number; quick: number[];
   canRebuy: boolean; onRebuy: (n: number) => void; onReverse: (e: Entry) => void;
-  blocked: string | null; onOverride: (n: number) => void; addon: { ils: number; chips: number } | null; onAddon: () => void;
+  blocked: string | null; onOverride: (n: number) => void; addon: { ils: number; chips: number; early: boolean } | null; onAddon: (early: boolean) => void;
   canLeave: boolean; counting: boolean; buyIn: number; stack: number; onLeave: (chips: number) => void;
   tour: boolean; isOut: boolean; onOut: (v: boolean) => void;
 }) {
@@ -445,7 +447,14 @@ function PlayerSheet(p: {
         )
       ) : null}
       {!leaving && p.addon && p.canRebuy && (
-        <Btn small title={`+ תוספת (Add-on) · ${ils(p.addon.ils)} = ${grp(p.addon.chips)} צ׳יפים`} onPress={p.onAddon} />
+        p.addon.early ? (
+          // the add-on opens when the rebuy window closes; earlier is the banker's call, and the log says so
+          <ConfirmBtn kind="ghost" title={`תוספת לפני הזמן · ${ils(p.addon.ils)}`} confirmTitle="תוספת לפני סגירת החלון"
+            message={`התוספת נפתחת כשחלון הריבאי נסגר. אפשר לרשום אותה כבר עכשיו כהחלטה של הבנקאי: ${ils(p.addon.ils)} = ${grp(p.addon.chips)} צ׳יפים, והרישום יסומן ביומן.`}
+            okTitle="לרשום" onConfirm={() => p.onAddon(true)} />
+        ) : (
+          <Btn small title={`+ תוספת (Add-on) · ${ils(p.addon.ils)} = ${grp(p.addon.chips)} צ׳יפים`} onPress={() => p.onAddon(false)} />
+        )
       )}
       {p.tour && !leaving && (
         p.isOut ? (

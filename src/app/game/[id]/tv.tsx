@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -9,6 +10,7 @@ import { tournamentPrizes } from '../../../core/settle';
 import { C, blinds, ils } from '../../../lib/theme';
 import { Txt, Num, Loading } from '../../../ui/kit';
 import { Avatar } from '../../../ui/Avatar';
+import { cue } from '../../../lib/cue';
 
 /**
  * Big-screen blind clock, for a TV or laptop next to the table (landscape).
@@ -21,6 +23,15 @@ export default function TvClock() {
   const c = useClock(g.game, g.levels);
   const avatars = useGroupAvatars(g.game?.group_id);
   const { width, height } = useWindowDimensions();
+  const [sound, setSound] = useState(true);
+  // level changed while on screen: beep (not on first render, not while paused)
+  const prev = useRef<number | null>(null);
+  useEffect(() => {
+    if (!g.loaded) return;
+    if (!c.started || c.paused) { prev.current = c.idx; return; }
+    if (sound && prev.current != null && prev.current !== c.idx) cue();
+    prev.current = c.idx;
+  }, [c.idx, c.started, c.paused, g.loaded, sound]);
 
   if (!g.loaded || !g.game) return <Loading />;
   const game = g.game;
@@ -46,8 +57,15 @@ export default function TvClock() {
         <Pressable onPress={() => router.replace(`/game/${id}/clock`)} accessibilityRole="button" accessibilityLabel="יציאה ממסך גדול">
           <Txt size={26 * u} weight="display" color={C.acc}>{game.name}</Txt>
         </Pressable>
-        <View style={{ backgroundColor: C.raised, borderRadius: 999, paddingHorizontal: 18 * u, paddingVertical: 8 * u }}>
-          <Txt size={20 * u} weight="bold">{`רמה ${c.idx + 1} מתוך ${g.levels.length}`}</Txt>
+        <View style={{ flexDirection: 'row', gap: 10 * u, alignItems: 'center' }}>
+          <Pressable accessibilityRole="switch" accessibilityState={{ checked: sound }} accessibilityLabel="צליל במעבר רמה"
+            onPress={() => { setSound(!sound); if (!sound) cue(); }}
+            style={{ minHeight: 44, paddingHorizontal: 14 * u, borderRadius: 999, borderWidth: 1.5, borderColor: C.line, justifyContent: 'center' }}>
+            <Txt size={18 * u}>{sound ? '🔔 צליל' : '🔕 שקט'}</Txt>
+          </Pressable>
+          <View style={{ backgroundColor: C.raised, borderRadius: 999, paddingHorizontal: 18 * u, paddingVertical: 8 * u }}>
+            <Txt size={20 * u} weight="bold">{`רמה ${c.idx + 1} מתוך ${g.levels.length}`}</Txt>
+          </View>
         </View>
       </View>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 * u, backgroundColor: '#17261F', borderRadius: 28 * u, borderWidth: 1, borderColor: C.line, paddingVertical: 12 * u }}>

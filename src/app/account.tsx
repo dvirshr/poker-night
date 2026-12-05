@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { supabase, heError, APP_VERSION } from '../lib/supabase';
+import * as Updates from 'expo-updates';
 import { useAuth } from '../lib/auth';
 import { pending } from '../lib/queue';
 import { clearPendingInvite, APP_URL } from '../lib/invite';
@@ -165,7 +166,7 @@ export default function Account() {
         <Btn kind="ghost" title="פרטיות ותנאי שימוש" onPress={() => router.push('/privacy')} />
         {operator && <Btn kind="ghost" title="🛠 ניהול מערכת" onPress={() => router.push('/admin')} />}
       </View>
-      <Txt muted size={11} center style={{ marginTop: 10 }}>{Platform.OS === 'web' ? 'אתר · תמיד הגרסה האחרונה' : `אנדרואיד · גרסה ${APP_VERSION}`}</Txt>
+      <Txt muted size={11} center style={{ marginTop: 10 }}>{Platform.OS === 'web' ? 'אתר · תמיד הגרסה האחרונה' : `אנדרואיד · גרסה ${APP_VERSION}${!Updates.isEmbeddedLaunch && Updates.createdAt ? ` · עדכון ${Updates.createdAt.toLocaleDateString('he-IL')} ${Updates.createdAt.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}` : ''}`}</Txt>
 
       <Card style={{ gap: 8, marginTop: 28, borderColor: C.danger }}>
         <Txt weight="bold" size={16} color={C.danger}>מחיקת חשבון</Txt>

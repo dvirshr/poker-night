@@ -1,0 +1,78 @@
+# Over-the-air update: sends the current JavaScript to phones that already have the app.
+# No install: the app downloads it in the background and runs it on the next launch.
+#
+# Only for code changes. A change to native parts (a new permission, a new native module,
+# Expo SDK upgrade) needs a new APK AND a new "runtimeVersion" in app.json, otherwise
+# old APKs would get code they cannot run. Phones only receive updates for their runtimeVersion.
+#
+# Two channels, one per kind of build:
+#   direct  the APK from GitHub Releases (extra.variant = direct)
+#   play    the Google Play build      (extra.variant = play: no self-update UI)
+name: OTA update
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: 'What is new (short, Hebrew)'
+        required: true
+      channels:
+        description: 'Which builds'
+        type: choice
+        options: [direct, play, both]
+        default: direct
+
+concurrency:
+  group: ota-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check token
+        env:
+          T: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$T" ]; then echo "::error::Missing EXPO_TOKEN repository secret"; exit 1; fi
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Unit tests (money logic)
+        run: npm test
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Publish
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://esfubeqfacuyrjylhjmc.supabase.co
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable__h1qDYFh1_eRLb_ZrKg4-Q_6ONxptOZ
+          MESSAGE: ${{ inputs.message }}
+          CHANNELS: ${{ inputs.channels }}
+        run: |
+          publish() {
+            ch="$1"
+            cp app.json app.json.orig
+            # the Play build keeps its variant in the update's config too
+            if [ "$ch" = "play" ]; then
+              node -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync('app.json'));a.expo.extra={...(a.expo.extra||{}),variant:'play'};fs.writeFileSync('app.json',JSON.stringify(a,null,2));"
+            fi
+            eas channel:create "$ch" --non-interactive >/dev/null 2>&1 || true
+            eas update --channel "$ch" --platform android --message "$MESSAGE" --non-interactive
+            mv app.json.orig app.json
+          }
+          case "$CHANNELS" in
+            both) publish direct; publish play ;;
+            *) publish "$CHANNELS" ;;
+          esac

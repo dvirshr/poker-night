@@ -2,12 +2,12 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Platform } from 'react-native';
-import Constants from 'expo-constants';
 import { UpdateBanner } from '../ui/UpdateBanner';
 import { Brand, IconBtn, Icon } from '../ui/brand';
 import { rememberName } from '../lib/greetings';
 import { Pressable } from 'react-native';
-import { supabase, heError } from '../lib/supabase';
+import { supabase, heError, APP_VERSION } from '../lib/supabase';
+import * as Updates from 'expo-updates';
 import { useAuth } from '../lib/auth';
 import { C, ils } from '../lib/theme';
 import { pendingInvite, clearPendingInvite } from '../lib/invite';
@@ -285,7 +285,7 @@ export default function Home() {
 
 /** Android: the APK's version (0.1.N, set by the build). Web: when the site was last updated. */
 function appVersion() {
-  if (Platform.OS !== 'web') return `אנדרואיד · גרסה ${Constants.expoConfig?.version ?? '?'}`;
+  if (Platform.OS !== 'web') return `אנדרואיד · גרסה ${APP_VERSION}${Updates.updateId && !Updates.isEmbeddedLaunch ? ` · עדכון ${Updates.createdAt ? Updates.createdAt.toLocaleDateString('he-IL') : ''}` : ''}`;
   const b = process.env.EXPO_PUBLIC_BUILD_TIME;
   return b ? `אתר · עודכן ${new Date(b).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}` : 'אתר';
 }

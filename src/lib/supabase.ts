@@ -2,9 +2,14 @@ import 'expo-sqlite/localStorage/install';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
+import * as Application from 'expo-application';
 
-/** This build's version: the APK is 0.1.<build number>; the website is always the latest build. */
-export const APP_VERSION = Constants.expoConfig?.version ?? '0';
+/**
+ * This build's version: the APK is 0.1.<build number>; the website is always the latest build.
+ * Read from the installed APK itself, not from the JS bundle: an over-the-air update carries its own
+ * copy of the config, but the APK underneath (what "update the app" compares) stays the same.
+ */
+export const APP_VERSION = (Platform.OS !== 'web' && Application.nativeApplicationVersion) || Constants.expoConfig?.version || '0';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;

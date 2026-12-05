@@ -66,6 +66,7 @@ jobs:
             e.android.permissions=e.android.permissions.filter(p=>!/REQUEST_INSTALL_PACKAGES|USE_EXACT_ALARM/.test(p));
             e.android.blockedPermissions=['android.permission.REQUEST_INSTALL_PACKAGES','android.permission.USE_EXACT_ALARM'];
             e.extra={...(e.extra||{}),variant:'play'};
+            e.updates={...(e.updates||{}),requestHeaders:{'expo-channel-name':'play'}}; // its own update channel (keeps variant=play)
             fs.writeFileSync('app.json',JSON.stringify(a,null,2));
             console.log('version',e.version,'versionCode',e.android.versionCode,'permissions',e.android.permissions);"
 

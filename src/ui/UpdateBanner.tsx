@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { APP_VERSION } from '../lib/supabase';
 import { Linking, Platform, View } from 'react-native';
-import Constants from 'expo-constants';
 import { APK_LINK } from '../lib/guide';
 import { IS_PLAY } from '../lib/variant';
 import { downloadAndInstall } from '../lib/selfUpdate';
@@ -27,7 +27,7 @@ export function UpdateBanner() {
 }
 
 function ApkUpdateBanner() {
-  const mine = Constants.expoConfig?.version ?? '0';
+  const mine = APP_VERSION;
   const [latest, setLatest] = useState<{ version: string; notes: string; important: boolean } | null>(null);
   const [dismissed, setDismissed] = useState(readDismissed);
   const [checkedAt, setCheckedAt] = useState(0);

@@ -87,7 +87,19 @@
       "iw": "./locales/he.json"
     },
     "extra": {
-      "variant": "direct"
+      "variant": "direct",
+      "eas": {
+        "projectId": "d6832c82-9a70-445c-acbf-4f4871e4bc45"
+      }
+    },
+    "runtimeVersion": "1",
+    "updates": {
+      "url": "https://u.expo.dev/d6832c82-9a70-445c-acbf-4f4871e4bc45",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "requestHeaders": {
+        "expo-channel-name": "direct"
+      }
     }
   }
 }

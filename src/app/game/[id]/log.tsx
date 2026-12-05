@@ -9,6 +9,7 @@ import { Screen, Txt, Num, Card, Row, Back, Seg, LivePill, Badge, Loading } from
 const label: Record<Entry['type'], string> = {
   buy_in: 'כניסה',
   rebuy: 'כניסה חוזרת',
+  addon: 'תוספת',
   cash_out: 'ספירה',
   reversal: 'ביטול',
   adjustment: 'איזון',
@@ -47,10 +48,10 @@ export default function GameLog() {
       return `${r.note?.includes('יציאה') ? 'יציאה מהשולחן' : 'ספירה'} · ${chips}${ils(r.amount_ils)}`;
     }
     if (r.type === 'adjustment') return `איזון ${ils(r.amount_ils, true)}`;
-    return `${label[r.type]} ${ils(r.amount_ils)}`;
+    return `${label[r.type]} ${ils(r.amount_ils)}${(r as Entry & { over_limit?: boolean }).over_limit ? ' · ⚠ מעבר להגבלה (החלטת בנקאי)' : ''}`;
   };
 
-  const color = (r: Entry) => (r.type === 'reversal' ? C.neg : r.type === 'adjustment' ? C.acc : C.text);
+  const color = (r: Entry) => (r.type === 'reversal' ? C.neg : r.type === 'adjustment' || (r as Entry & { over_limit?: boolean }).over_limit ? C.acc : C.text);
 
   return (
     <Screen>

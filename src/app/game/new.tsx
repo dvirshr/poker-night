@@ -13,6 +13,20 @@ import { nextHost } from '../../core/hosting';
 type Player = { id: string; display_name: string; profile_id: string | null; role: string };
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
+type TPolicy = 'all_night' | 'until_level' | 'until_minutes' | 'none';
+
+/** Fair shuffle (crypto random where the phone has it). */
+function shuffle<T>(xs: T[]): T[] {
+  const a = [...xs];
+  const rnd = (n: number) => {
+    const c = globalThis.crypto as Crypto | undefined;
+    if (c?.getRandomValues) { const b = new Uint32Array(1); c.getRandomValues(b); return b[0] % n; }
+    return Math.floor(Math.random() * n);
+  };
+  for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
 export default function NewGame() {
   const { group } = useLocalSearchParams<{ group: string }>();
   const { userId } = useAuth();
@@ -26,6 +40,15 @@ export default function NewGame() {
   const [settle, setSettle] = useState<'ledger' | 'cash_on_table'>('ledger');
   const [policy, setPolicy] = useState<'all_night' | 'none'>('all_night');
   const [maxRebuys, setMaxRebuys] = useState(3);
+  // tournament rebuy rules (kept apart from cash: each comes from the group's last game of its kind)
+  const [tPolicy, setTPolicy] = useState<TPolicy>('all_night');
+  const [tLevel, setTLevel] = useState(4);
+  const [tMinutes, setTMinutes] = useState(60);
+  const [tMax, setTMax] = useState<number | null>(null); // null = no limit
+  const [addonOn, setAddonOn] = useState(false);
+  const [addonIls, setAddonIls] = useState('');
+  const [addonChips, setAddonChips] = useState('');
+  const [seatDraw, setSeatDraw] = useState(false);
   const [banker, setBanker] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -65,7 +88,7 @@ export default function NewGame() {
       // same as last time: settings and players of the group's previous game
       const last = await supabase
         .from('games')
-        .select('id, name, played_on, game_type, buy_in_ils, start_stack_chips, settlement_mode, rebuy_policy, max_rebuys')
+        .select('id, name, played_on, game_type, buy_in_ils, start_stack_chips, settlement_mode, rebuy_policy, max_rebuys, seat_draw')
         .eq('group_id', group)
         .order('created_at', { ascending: false })
         .limit(1)
@@ -77,8 +100,11 @@ export default function NewGame() {
         setType(L.game_type);
         if (L.game_type === 'cash' && L.start_stack_chips && L.start_stack_chips !== L.buy_in_ils * 10) setChipsPerBuyIn(grp(L.start_stack_chips));
         setSettle(L.settlement_mode);
-        setPolicy(L.rebuy_policy === 'none' ? 'none' : 'all_night');
-        setMaxRebuys(L.max_rebuys);
+        if (L.game_type === 'cash') {
+          setPolicy(L.rebuy_policy === 'none' ? 'none' : 'all_night');
+          if (L.max_rebuys >= 3) setMaxRebuys(L.max_rebuys);
+        }
+        setSeatDraw(!!L.seat_draw);
         const seats = await supabase.from('game_players').select('player_id').eq('game_id', L.id);
         const ids = new Set((seats.data ?? []).map((r: { player_id: string }) => r.player_id));
         const again = list.filter(x => ids.has(x.id) || x.profile_id === userId).map(x => x.id);
@@ -86,10 +112,15 @@ export default function NewGame() {
         setCopiedFrom(new Date(L.played_on).toLocaleDateString('he-IL'));
       }
       // tournament settings from the group's last tournament (even if the last game was cash)
-      const lt = await supabase.from('games').select('id, start_stack_chips, payout_pct').eq('group_id', group).eq('game_type', 'tournament')
+      const lt = await supabase.from('games').select('id, start_stack_chips, payout_pct, rebuy_policy, rebuy_until_level, rebuy_until_min, max_rebuys, addon_ils, addon_chips').eq('group_id', group).eq('game_type', 'tournament')
         .order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (lt.data) {
-        const T = lt.data as { id: string; start_stack_chips: number | null; payout_pct: number[] | null };
+        const T = lt.data as { id: string; start_stack_chips: number | null; payout_pct: number[] | null; rebuy_policy: string; rebuy_until_level: number | null; rebuy_until_min: number | null; max_rebuys: number | null; addon_ils: number | null; addon_chips: number | null };
+        setTPolicy((['all_night', 'until_level', 'until_minutes', 'none'] as const).includes(T.rebuy_policy as TPolicy) ? (T.rebuy_policy as TPolicy) : 'all_night');
+        if (T.rebuy_until_level) setTLevel(T.rebuy_until_level);
+        if (T.rebuy_until_min) setTMinutes(T.rebuy_until_min);
+        setTMax(T.max_rebuys != null && T.max_rebuys <= 3 ? T.max_rebuys : null);
+        if (T.addon_ils && T.addon_chips) { setAddonOn(true); setAddonIls(String(T.addon_ils)); setAddonChips(grp(T.addon_chips)); }
         if (T.start_stack_chips) setTStack(grp(T.start_stack_chips));
         if (T.payout_pct) setPayout(T.payout_pct);
       }
@@ -103,13 +134,14 @@ export default function NewGame() {
   // blinds follow the game: stack, players, rebuys and the planned length
   useEffect(() => {
     if (!tour || !autoLv || stack <= 0) return;
-    setLevels(autoStructure({ stack, players: Math.max(2, picked.length), hours, minutes: lvlMin, rebuys: policy === 'all_night' }));
-  }, [tour, autoLv, stack, picked.length, hours, lvlMin, policy]);
+    setLevels(autoStructure({ stack, players: Math.max(2, picked.length), hours, minutes: lvlMin, rebuys: tPolicy !== 'none' }));
+  }, [tour, autoLv, stack, picked.length, hours, lvlMin, tPolicy]);
   const pace = paceInfo(levels, stack, hours * 60);
   const quick = useMemo(() => [...new Set([Math.round(amount / 2), amount, amount * 2])].filter(n => n > 0), [amount]);
   const accounts = players.filter(p => p.profile_id);
+  const addonOk = !addonOn || (ungrp(addonIls) > 0 && ungrp(addonChips) > 0);
   const ok = amount > 0 && picked.length >= 2 && name.trim().length > 0
-    && (!tour || (stack > 0 && levelsValid(levels) && payoutValid(split, picked.length)));
+    && (!tour || (stack > 0 && levelsValid(levels) && payoutValid(split, picked.length) && addonOk && (tPolicy !== 'until_level' || tLevel <= levels.length)));
 
   const toggle = (id: string) => {
     tap();
@@ -125,7 +157,11 @@ export default function NewGame() {
         .from('games')
         .insert({
           group_id: group, name: name.trim(), game_type: type, buy_in_ils: amount, start_stack_chips: stack, settlement_mode: settle,
-          rebuy_policy: policy, max_rebuys: maxRebuys, quick_rebuys: tour ? [amount] : quick, banker_profile_id: userId,
+          ...(tour
+            ? { rebuy_policy: tPolicy, max_rebuys: tMax, rebuy_until_level: tPolicy === 'until_level' ? tLevel : null, rebuy_until_min: tPolicy === 'until_minutes' ? tMinutes : null,
+                addon_ils: addonOn ? ungrp(addonIls) : null, addon_chips: addonOn ? ungrp(addonChips) : null }
+            : { rebuy_policy: policy, max_rebuys: maxRebuys }),
+          seat_draw: seatDraw, quick_rebuys: tour ? [amount] : quick, banker_profile_id: userId,
           payout_pct: tour ? split : null,
           ...(hosting.on && host ? { host_player_id: host } : {}),
         })
@@ -134,7 +170,7 @@ export default function NewGame() {
       if (g.error) throw g.error;
       const gameId = g.data.id as string;
       // 2. seats
-      const ordered = players.filter(p => picked.includes(p.id));
+      const ordered = seatDraw ? shuffle(players.filter(p => picked.includes(p.id))) : players.filter(p => picked.includes(p.id));
       const s = await supabase.from('game_players').insert(ordered.map((p, i) => ({ game_id: gameId, player_id: p.id, seat_no: i + 1 })));
       if (s.error) throw s.error;
       // 3. everyone's first buy-in
@@ -150,7 +186,7 @@ export default function NewGame() {
         const h = await supabase.from('games').update({ banker_profile_id: banker }).eq('id', gameId);
         if (h.error) throw h.error;
       }
-      router.replace(`/game/${gameId}`);
+      router.replace(seatDraw ? `/game/${gameId}/seats` : `/game/${gameId}`);
     } catch (e) {
       setErr(heError(e));
     } finally {
@@ -200,10 +236,41 @@ export default function NewGame() {
         onChange={setSettle}
         options={[{ v: 'ledger', t: 'רישום בלבד · העברות בביט' }, { v: 'cash_on_table', t: 'מזומן על השולחן' }]}
       />
-      <Seg label="כניסות חוזרות" value={policy} onChange={setPolicy} options={[{ v: 'all_night', t: 'כל הערב' }, { v: 'none', t: 'בלי' }]} />
-      {policy === 'all_night' && (
-        <Seg label="מקסימום ריבאיים לשחקן" value={maxRebuys} onChange={setMaxRebuys} options={[3, 4, 5, 6, 7].map(v => ({ v, t: String(v) }))} />
+      {!tour && (
+        <>
+          <Seg label="כניסות חוזרות" value={policy} onChange={setPolicy} options={[{ v: 'all_night', t: 'כל הערב' }, { v: 'none', t: 'בלי' }]} />
+          {policy === 'all_night' && (
+            <Seg label="מקסימום ריבאיים לשחקן" value={maxRebuys} onChange={setMaxRebuys} options={[3, 4, 5, 6, 7].map(v => ({ v, t: String(v) }))} />
+          )}
+        </>
       )}
+      {tour && (
+        <>
+          <Seg label="ריבאי בטורניר: עד מתי" value={tPolicy} onChange={setTPolicy}
+            options={[{ v: 'all_night', t: 'כל הטורניר' }, { v: 'until_level', t: 'עד סוף רמה' }, { v: 'until_minutes', t: 'לפי דקות' }, { v: 'none', t: 'בלי' }]} />
+          {tPolicy === 'until_level' && (
+            <Seg label={`עד סוף רמה (מתוך ${levels.length})`} value={Math.min(tLevel, levels.length)} onChange={setTLevel}
+              options={Array.from({ length: Math.min(levels.length, 10) }, (_, i) => ({ v: i + 1, t: String(i + 1) }))} />
+          )}
+          {tPolicy === 'until_minutes' && (
+            <Seg label="דקות משעון הטורניר (עצירות לא נספרות)" value={tMinutes} onChange={setTMinutes} options={[30, 45, 60, 90, 120].map(v => ({ v, t: String(v) }))} />
+          )}
+          {tPolicy !== 'none' && (
+            <>
+              <Seg label="ריבאיים לשחקן" value={tMax ?? 0} onChange={v => setTMax(v || null)} options={[{ v: 1, t: '1' }, { v: 2, t: '2' }, { v: 3, t: '3' }, { v: 0, t: 'ללא הגבלה' }]} />
+              <Txt muted size={12} style={{ marginTop: -8, marginBottom: 14 }}>מקובל: ריבאי רק למי שנשאר בלי צ׳יפים. הבנקאי יכול לחרוג מההגבלה, והחריגה נרשמת ביומן.</Txt>
+            </>
+          )}
+          <Seg label="תוספת (Add-on): קנייה אחת לשחקן" value={addonOn ? 'on' : 'off'} onChange={v => setAddonOn(v === 'on')} options={[{ v: 'off', t: 'בלי' }, { v: 'on', t: 'עם תוספת' }]} />
+          {addonOn && (
+            <Row style={{ gap: 8 }}>
+              <View style={{ flex: 1 }}><Field label="מחיר (₪)" value={addonIls} onChangeText={t => setAddonIls(t.replace(/\D/g, '').slice(0, 5))} keyboardType="number-pad" placeholder={String(amount)} /></View>
+              <View style={{ flex: 1 }}><Field label="צ׳יפים" value={addonChips} onChangeText={t => setAddonChips(grpInput(t))} keyboardType="number-pad" placeholder={grp(stack)} /></View>
+            </Row>
+          )}
+        </>
+      )}
+      <Seg label="סדר ישיבה" value={seatDraw ? 'draw' : 'free'} onChange={v => setSeatDraw(v === 'draw')} options={[{ v: 'free', t: 'יושבים איפה שבא' }, { v: 'draw', t: '🎲 הגרלת מקומות' }]} />
 
       {tour && (
         <>

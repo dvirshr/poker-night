@@ -2,7 +2,7 @@
 // Whole shekels only. Every function is deterministic: same input, same output,
 // so two phones always show the same numbers and the server can re-validate them.
 
-export type EntryType = 'buy_in' | 'rebuy' | 'cash_out' | 'reversal' | 'adjustment';
+export type EntryType = 'buy_in' | 'rebuy' | 'addon' | 'cash_out' | 'reversal' | 'adjustment';
 
 export interface LedgerEntry {
   id: string;
@@ -53,7 +53,7 @@ export function playerTotals(playerIds: string[], entries: LedgerEntry[]): Playe
     const t = map.get(e.playerId);
     if (!t) throw new Error(`entry ${e.id} belongs to a player not in this game`);
     assertInt(e.amountIls, 'amount');
-    if (e.type === 'buy_in' || e.type === 'rebuy') t.totalIn += e.amountIls;
+    if (e.type === 'buy_in' || e.type === 'rebuy' || e.type === 'addon') t.totalIn += e.amountIls; // add-on: money in, not a rebuy
     if (e.type === 'rebuy') t.rebuys += 1;
     if (e.type === 'cash_out') t.counted = true;
     if (e.type === 'cash_out' || e.type === 'adjustment') t.totalOut += e.amountIls;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clockAt, anchorForLevel, resumedAnchor, upcomingLevels, makeStructure, finishOrder, mmss, type Level } from './clock.ts';
+import { clockAt, anchorForLevel, resumedAnchor, upcomingLevels, makeStructure, finishOrder, mmss, rebuyWindowOpen, rebuyCloseMs, rebuyRuleText, type Level } from './clock.ts';
 import { tournamentPrizes } from './settle.ts';
 
 const M = 60_000;
@@ -119,4 +119,20 @@ test('pace info and live average stack', () => {
   assert.equal(p.atEnd.level_no, 9);
   assert.equal(averageStackBB(8, 5000, 4, 400), 25); // 8 entries (6 + 2 rebuys), 4 left, BB 400
   assert.equal(averageStackBB(8, 5000, 0, 400), null);
+});
+
+test('rebuy window by level follows the clock, pauses included', () => {
+  const lv = [1, 2, 3].map(n => ({ level_no: n, small_blind: 25 * n, big_blind: 50 * n, duration_min: 20 }));
+  const r = { rebuy_policy: 'until_level' as const, rebuy_until_level: 2 };
+  const t0 = 1_000_000_000_000;
+  assert.equal(rebuyCloseMs(r, lv), 40 * M);
+  assert.equal(rebuyWindowOpen(r, lv, null, null, t0), true); // clock not started
+  assert.equal(rebuyWindowOpen(r, lv, t0, null, t0 + 39 * M), true);
+  assert.equal(rebuyWindowOpen(r, lv, t0, null, t0 + 40 * M), false);
+  assert.equal(rebuyWindowOpen(r, lv, t0, t0 + 35 * M, t0 + 90 * M), true); // paused inside level 2
+  assert.equal(rebuyWindowOpen({ rebuy_policy: 'until_minutes', rebuy_until_min: 60 }, lv, t0, null, t0 + 61 * M), false);
+  assert.equal(rebuyWindowOpen({ rebuy_policy: 'none' }, lv, null, null, t0), false);
+  assert.equal(rebuyWindowOpen({ rebuy_policy: 'all_night' }, lv, t0, null, t0 + 999 * M), true);
+  assert.equal(rebuyRuleText({ ...r, max_rebuys: 2 }), 'ריבאי עד סוף רמה 2 · עד 2');
+  assert.equal(rebuyRuleText({ rebuy_policy: 'all_night', max_rebuys: null }), 'ריבאי כל הערב · ללא הגבלה');
 });

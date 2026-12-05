@@ -7,6 +7,7 @@ import { supabase } from '../../../lib/supabase';
 import { playerStats, headToHead, byKind, primaryTitle } from '../../../core/stats';
 import { useGroupAvatars } from '../../../lib/avatars';
 import { PlayerCard as Face } from '../../../ui/Avatar';
+import { achievements } from '../../../core/achievements';
 import { C, ils } from '../../../lib/theme';
 import { Screen, Txt, Num, Card, Row, Back, Loading, Seg } from '../../../ui/kit';
 
@@ -50,6 +51,12 @@ export default function PlayerCard() {
   const avatars = useGroupAvatars(gid);
   const { userId } = useAuth();
   const [kind, setKind] = useState<'all' | 'cash' | 'tournament'>('all');
+  const [hosted, setHosted] = useState(0);
+  useEffect(() => {
+    supabase.from('games').select('id', { count: 'exact', head: true }).eq('group_id', gid).eq('host_player_id', pid).eq('status', 'closed')
+      .then(({ count }) => setHosted(count ?? 0));
+  }, [gid, pid]);
+  const badges = useMemo(() => achievements(pid, stats.nights, hosted), [pid, stats.nights, hosted]);
   const [myId, setMyId] = useState<string | null>(null);
   useEffect(() => {
     if (!userId) return;
@@ -146,6 +153,24 @@ export default function PlayerCard() {
       <Row style={{ marginTop: 12 }}>
         <Txt muted size={12}>{`${s.rebuys} כניסות חוזרות בסך הכול`}</Txt>
       </Row>
+
+      <Card style={{ marginTop: 12, gap: 12 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Txt weight="bold">הישגים</Txt>
+          <Txt weight="bold" size={13} color={C.acc}>{`${badges.filter(b => b.got).length} מתוך ${badges.length}`}</Txt>
+        </Row>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
+          {badges.map(b => (
+            <View key={b.key} accessible accessibilityLabel={`${b.label}${b.got ? '' : `, ${b.progress ?? 'עוד לא'}`}: ${b.why}`} style={{ width: '25%', alignItems: 'center', gap: 4 }}>
+              <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: b.got ? b.color : C.raised, borderWidth: 2, borderColor: b.got ? '#ffffff80' : C.line, borderStyle: b.got ? 'solid' : 'dashed', opacity: b.got ? 1 : 0.55 }}>
+                <Txt size={24}>{b.emoji}</Txt>
+              </View>
+              <Txt size={12} weight="bold" center color={b.got ? C.text : C.muted}>{b.label}</Txt>
+              {!b.got && b.progress && <Txt size={11} muted center>{b.progress}</Txt>}
+            </View>
+          ))}
+        </View>
+      </Card>
     </Screen>
   );
 }

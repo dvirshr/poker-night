@@ -135,3 +135,14 @@ test('property: 2,000 random evenings always settle exactly with at most n-1 tra
     for (const x of t) assert.equal(bal.get(x.playerId), x.net);
   }
 });
+
+test('add-on is money in but not a rebuy', () => {
+  const t = playerTotals(['a'], [
+    { id: '1', playerId: 'a', type: 'buy_in', amountIls: 100 },
+    { id: '2', playerId: 'a', type: 'addon', amountIls: 50 },
+    { id: '3', playerId: 'a', type: 'cash_out', amountIls: 0 },
+  ])[0];
+  assert.equal(t.totalIn, 150);
+  assert.equal(t.rebuys, 0);
+  assert.equal(t.net, -150);
+});

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
 import { supabase, heError } from '../../../lib/supabase';
 import { useGame } from '../../../lib/useGame';
 import { useClock, clockActions, useAlertPref, useBlindAlertsSync } from '../../../lib/useClock';
-import { mmss, averageStackBB, type Level } from '../../../core/clock';
+import { mmss, averageStackBB, rebuyWindowOpen, type Level } from '../../../core/clock';
 import { C, blinds, grp } from '../../../lib/theme';
 import { Screen, Txt, Num, Btn, Card, ErrorBar, LivePill, Row, Back, Loading } from '../../../ui/kit';
 import { BlindEditor, levelsValid } from '../../../ui/tournament';
@@ -73,6 +73,7 @@ export default function Clock() {
       ) : (
         <>
           <Txt center muted size={15}>{`${game.name} · רמה ${c.idx + 1} מתוך ${g.levels.length}`}</Txt>
+          <Btn small kind="ghost" title="📺 מסך גדול (טלוויזיה / מחשב)" style={{ alignSelf: 'center', marginTop: 6 }} onPress={() => router.push(`/game/${id}/tv`)} />
           <View style={{ alignItems: 'center', marginTop: 10, gap: 4 }}>
             <Txt muted size={13} center>סמול / ביג</Txt>
             <Num weight="black" size={58} center color={C.text}>{c.level ? blinds(c.level.small_blind, c.level.big_blind) : ''}</Num>
@@ -84,11 +85,26 @@ export default function Clock() {
           <View style={{ height: 8, borderRadius: 4, backgroundColor: C.surf, overflow: 'hidden', marginBottom: 14 }}>
             <View style={{ width: `${Math.round(pct * 100)}%`, height: 8, backgroundColor: warn ? C.neg : C.acc, alignSelf: 'flex-start' }} />
           </View>
+          {!closed && game.rebuy_policy !== 'all_night' && (() => {
+            const open = rebuyWindowOpen(game, g.levels, game.clock_anchor ? Date.parse(game.clock_anchor) : null, game.clock_paused_at ? Date.parse(game.clock_paused_at) : null, Date.now());
+            const text = game.rebuy_policy === 'none' ? 'בלי ריבאיים'
+              : open ? (game.rebuy_policy === 'until_level' ? `ריבאי פתוח עד סוף רמה ${game.rebuy_until_level}` : `ריבאי פתוח ב-${game.rebuy_until_min} הדקות הראשונות`)
+              : game.addon_ils ? 'חלון הריבאי נסגר · זמן תוספת (Add-on)' : 'חלון הריבאי נסגר';
+            return (
+              <View style={{ alignSelf: 'center', marginBottom: 12, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, backgroundColor: open ? C.surf : '#3A2A2A' }}>
+                <Txt weight="bold" size={14} color={open ? C.text : '#FFB3A8'} center>{text}</Txt>
+              </View>
+            );
+          })()}
           {(() => {
             const reversed = new Set(g.rows.filter(r => r.type === 'reversal').map(r => r.reverses_entry_id));
-            const entries = g.rows.filter(r => (r.type === 'buy_in' || r.type === 'rebuy') && !reversed.has(r.id)).length;
+            const stack0 = game.start_stack_chips ?? 0;
+            const addons = g.rows.filter(r => r.type === 'addon' && !reversed.has(r.id)).length;
+            // entries in "starting stacks": an add-on adds its own chips
+            const entries = g.rows.filter(r => (r.type === 'buy_in' || r.type === 'rebuy') && !reversed.has(r.id)).length
+              + (stack0 ? (addons * (game.addon_chips ?? 0)) / stack0 : 0);
             const alive = g.seats.filter(x => !x.eliminated_at).length;
-            const stack = game.start_stack_chips ?? 0;
+            const stack = stack0;
             const avg = c.level ? averageStackBB(entries, stack, alive, c.level.big_blind) : null;
             if (avg == null || closed) return null;
             const tone = avg <= 10 ? C.neg : avg <= 20 ? C.acc : C.pos;

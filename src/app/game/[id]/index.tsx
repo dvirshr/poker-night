@@ -9,6 +9,7 @@ import { useGame, type Row as Entry } from '../../../lib/useGame';
 import { chipsToIls } from '../../../core/settle';
 import { C, ils, grp, grpInput, ungrp, THEMES, type ThemeKey } from '../../../lib/theme';
 import { Screen, Txt, Num, Btn, Card, Field, ErrorBar, LivePill, Badge, Row, Back, Loading, tap, ConfirmBtn, fitSize, keep } from '../../../ui/kit';
+import { rebuyWindowOpen, rebuyRuleText } from '../../../core/clock';
 import { useGroupAvatars } from '../../../lib/avatars';
 import { Avatar } from '../../../ui/Avatar';
 import { ClockBar } from '../../../ui/tournament';
@@ -24,7 +25,7 @@ function ago(iso: string) {
   const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
   return m < 1 ? 'עכשיו' : m < 60 ? `לפני ${m} דק׳` : `לפני ${Math.floor(m / 60)} שע׳`;
 }
-const typeLabel: Record<Entry['type'], string> = { buy_in: 'כניסה', rebuy: 'כניסה חוזרת', cash_out: 'ספירה', reversal: 'ביטול', adjustment: 'איזון' };
+const typeLabel: Record<Entry['type'], string> = { buy_in: 'כניסה', rebuy: 'כניסה חוזרת', addon: 'תוספת', cash_out: 'ספירה', reversal: 'ביטול', adjustment: 'איזון' };
 
 function KeepAwake() {
   useKeepAwake();
@@ -89,7 +90,18 @@ export default function Table() {
   const rail = { x: Math.round(W * 0.2), y: Math.round(H * 0.1), w: Math.round(W * 0.6), h: Math.round(H * 0.8) };
   const inner = Math.min(rail.w - 32, W - 2 * SEAT_W - 8); // felt text never runs under the side seats
   const me = g.mySeat ? tot(g.mySeat.player_id) : null;
-  const rebuysLeft = (pid: string) => (game.rebuy_policy === 'none' ? 0 : game.max_rebuys - tot(pid).rebuys);
+  const rebuysLeft = (pid: string) => (game.rebuy_policy === 'none' ? 0 : game.max_rebuys == null ? Infinity : game.max_rebuys - tot(pid).rebuys);
+  const windowOpen = rebuyWindowOpen(game, g.levels, game.clock_anchor ? Date.parse(game.clock_anchor) : null, game.clock_paused_at ? Date.parse(game.clock_paused_at) : null, Date.now());
+  /** Why the rules stop this player's rebuy right now (null = allowed). The banker may still go past it. */
+  const rebuyBlocked = (pid: string): string | null =>
+    game.rebuy_policy === 'none' ? 'בערב הזה אין ריבאיים'
+      : !windowOpen ? 'חלון הריבאי נסגר'
+      : rebuysLeft(pid) <= 0 ? 'הגיע למקסימום הריבאיים'
+      : null;
+  const hasAddon = (pid: string) => {
+    const reversed = new Set(g.rows.filter(r => r.type === 'reversal').map(r => r.reverses_entry_id));
+    return g.rows.some(r => r.player_id === pid && r.type === 'addon' && !reversed.has(r.id));
+  };
 
   const seatCard = (pid: string, style: object) => {
     const s = g.seats.find(x => x.player_id === pid)!;
@@ -172,7 +184,8 @@ export default function Table() {
           <Txt size={24} weight="display" style={{ lineHeight: 30 }}>{game.name}</Txt>
           <Txt muted size={13}>
             {[tour ? '🏆 טורניר' : null, game.settlement_mode === 'cash_on_table' ? 'מזומן על השולחן' : 'רישום בביט', `כניסה ${ils(game.buy_in_ils)}`,
-              game.rebuy_policy === 'none' ? 'בלי ריבאיים' : `עד ${game.max_rebuys} ריבאיים`].filter((x): x is string => !!x).map(keep).join(' · ')}
+              tour ? rebuyRuleText(game) : game.rebuy_policy === 'none' ? 'בלי ריבאיים' : `עד ${game.max_rebuys} ריבאיים`,
+              tour && game.addon_ils ? `תוספת ${ils(game.addon_ils)}` : null].filter((x): x is string => !!x).map(keep).join(' · ')}
           </Txt>
           {(g.hostName || ((g.isBanker || g.isAdmin) && game.status !== 'closed')) && (
             <Pressable disabled={!(g.isBanker || g.isAdmin) || game.status === 'closed'} onPress={() => setHostPick(true)}>
@@ -305,8 +318,12 @@ export default function Table() {
         entries={g.rows.filter(r => r.player_id === sheet)}
         totalIn={sheet ? tot(sheet).totalIn : 0}
         left={sheet ? rebuysLeft(sheet) : 0}
+        blocked={sheet ? rebuyBlocked(sheet) : null}
+        addon={tour && game.addon_ils && game.addon_chips && sheet && !hasAddon(sheet) ? { ils: game.addon_ils, chips: game.addon_chips } : null}
+        onAddon={() => { enqueue({ game_id: id, player_id: sheet!, type: 'addon', amount_ils: game.addon_ils! }); setSheet(null); }}
+        onOverride={amt => { enqueue({ game_id: id, player_id: sheet!, type: 'rebuy', amount_ils: amt, over_limit: true, note: 'מעבר להגבלה' }); setSheet(null); }}
         quick={game.quick_rebuys}
-        canRebuy={!counting && game.rebuy_policy !== 'none' && !(sheet && tot(sheet).counted) && !(sheet && out(sheet))}
+        canRebuy={!counting && !(sheet && tot(sheet).counted) && !(sheet && out(sheet))}
         canLeave={!tour && !!sheet && !tot(sheet).counted}
         tour={tour}
         isOut={!!sheet && out(sheet)}
@@ -370,6 +387,7 @@ function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void
 function PlayerSheet(p: {
   open: boolean; onClose: () => void; name: string; entries: Entry[]; totalIn: number; left: number; quick: number[];
   canRebuy: boolean; onRebuy: (n: number) => void; onReverse: (e: Entry) => void;
+  blocked: string | null; onOverride: (n: number) => void; addon: { ils: number; chips: number } | null; onAddon: () => void;
   canLeave: boolean; counting: boolean; buyIn: number; stack: number; onLeave: (chips: number) => void;
   tour: boolean; isOut: boolean; onOut: (v: boolean) => void;
 }) {
@@ -388,9 +406,10 @@ function PlayerSheet(p: {
         <Num weight="bold" color={C.acc}>{`נכנס ${ils(p.totalIn)}`}</Num>
       </Row>
       {!leaving && p.canRebuy ? (
-        p.left > 0 ? (
+        !p.blocked ? (
           <>
-            <Txt muted size={13}>{`כניסה חוזרת · נשארו ${p.left}`}</Txt>
+            <Txt muted size={13}>{Number.isFinite(p.left) ? `כניסה חוזרת · נשארו ${p.left}` : 'כניסה חוזרת · ללא הגבלה'}</Txt>
+            {p.tour && <Txt muted size={12}>מקובל: ריבאי רק למי שנשאר בלי צ׳יפים</Txt>}
             <Row style={{ flexWrap: 'wrap' }}>
               {p.quick.map(q => <Btn key={q} small title={`+${q} ₪`} style={{ flex: 1, minWidth: 90 }} onPress={() => p.onRebuy(q)} />)}
             </Row>
@@ -402,9 +421,17 @@ function PlayerSheet(p: {
             </Row>
           </>
         ) : (
-          <Txt color={C.neg}>הגיע למקסימום הריבאיים</Txt>
+          <View style={{ gap: 6 }}>
+            <Txt color={C.neg}>{p.blocked}</Txt>
+            <ConfirmBtn kind="ghost" title={`ריבאי מעבר להגבלה · ${ils(p.quick[0] ?? p.buyIn)}`} confirmTitle="ריבאי מעבר להגבלה"
+              message={`${p.blocked}. אפשר לרשום בכל זאת, כהחלטה של הבנקאי. הרישום יסומן ביומן כ"מעבר להגבלה" וכולם יראו אותו.`}
+              okTitle="לרשום" onConfirm={() => p.onOverride(p.quick[0] ?? p.buyIn)} />
+          </View>
         )
       ) : null}
+      {!leaving && p.addon && p.canRebuy && (
+        <Btn small title={`+ תוספת (Add-on) · ${ils(p.addon.ils)} = ${grp(p.addon.chips)} צ׳יפים`} onPress={p.onAddon} />
+      )}
       {p.tour && !leaving && (
         p.isOut ? (
           <Btn small kind="ghost" title="↩ החזרה לטורניר (הודח בטעות)" onPress={() => p.onOut(false)} />

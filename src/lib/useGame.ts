@@ -16,9 +16,14 @@ export type Game = {
   settlement_mode: 'cash_on_table' | 'ledger';
   buy_in_ils: number;
   start_stack_chips: number | null;
-  max_rebuys: number;
-  rebuy_policy: 'all_night' | 'until_time' | 'none';
+  max_rebuys: number | null; // null = no limit
+  rebuy_policy: 'all_night' | 'until_time' | 'until_level' | 'until_minutes' | 'none';
   rebuy_until: string | null;
+  rebuy_until_level: number | null;
+  rebuy_until_min: number | null;
+  addon_ils: number | null; // tournament add-on price; null = no add-on
+  addon_chips: number | null;
+  seat_draw?: boolean;
   quick_rebuys: number[];
   status: 'open' | 'counting' | 'closed' | 'cancelled';
   banker_profile_id: string;

@@ -156,3 +156,39 @@ export function finishOrder(seats: { player_id: string; seat_no: number | null; 
 /** Payout presets by number of paid places. */
 export const PAYOUT_PRESETS: number[][] = [[100], [70, 30], [65, 35], [60, 30, 10], [50, 30, 20], [50, 25, 15, 10], [40, 25, 20, 15]];
 export const suggestedPayout = (players: number) => (players <= 4 ? [70, 30] : players <= 7 ? [60, 30, 10] : [50, 30, 20]);
+
+// ---------- tournament rebuy window ----------
+// Same arithmetic as rebuy_window_open() on the server: level and minute windows follow the
+// clock (pauses included); before the clock starts the window is open.
+export type RebuyRules = {
+  rebuy_policy: 'all_night' | 'until_time' | 'until_level' | 'until_minutes' | 'none';
+  rebuy_until?: string | null;
+  rebuy_until_level?: number | null;
+  rebuy_until_min?: number | null;
+};
+
+/** Milliseconds of clock time at which the window closes (null = never). */
+export function rebuyCloseMs(rules: RebuyRules, levels: Level[]): number | null {
+  if (rules.rebuy_policy === 'until_minutes' && rules.rebuy_until_min) return rules.rebuy_until_min * MIN;
+  if (rules.rebuy_policy === 'until_level' && rules.rebuy_until_level) {
+    return sorted(levels).filter(l => l.level_no <= rules.rebuy_until_level!).reduce((t, l) => t + l.duration_min * MIN, 0);
+  }
+  return null;
+}
+
+export function rebuyWindowOpen(rules: RebuyRules, levels: Level[], anchor: number | null, pausedAt: number | null, now: number): boolean {
+  if (rules.rebuy_policy === 'none') return false;
+  if (rules.rebuy_policy === 'until_time') return !rules.rebuy_until || now <= Date.parse(rules.rebuy_until);
+  const close = rebuyCloseMs(rules, levels);
+  if (close == null || anchor == null) return true;
+  return (pausedAt ?? now) - anchor < close;
+}
+
+/** Short Hebrew line for the rule, e.g. "ריבאי עד סוף רמה 4 · עד 2". */
+export function rebuyRuleText(rules: RebuyRules & { max_rebuys: number | null }): string {
+  if (rules.rebuy_policy === 'none') return 'בלי ריבאיים';
+  const when = rules.rebuy_policy === 'until_level' ? `ריבאי עד סוף רמה ${rules.rebuy_until_level}`
+    : rules.rebuy_policy === 'until_minutes' ? `ריבאי ב-${rules.rebuy_until_min} הדקות הראשונות`
+    : 'ריבאי כל הערב';
+  return rules.max_rebuys ? `${when} · עד ${rules.max_rebuys}` : `${when} · ללא הגבלה`;
+}

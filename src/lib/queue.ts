@@ -8,8 +8,9 @@ export type PendingEntry = {
   id: string;
   game_id: string;
   player_id: string;
-  type: 'buy_in' | 'rebuy' | 'cash_out' | 'reversal' | 'adjustment';
+  type: 'buy_in' | 'rebuy' | 'addon' | 'cash_out' | 'reversal' | 'adjustment';
   amount_ils: number;
+  over_limit?: boolean; // banker went past the game's rebuy rules on purpose
   chips_count?: number | null;
   reverses_entry_id?: string | null;
   note?: string | null;

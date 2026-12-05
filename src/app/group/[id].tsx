@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
@@ -8,7 +8,8 @@ import { C, ils, medal } from '../../lib/theme';
 import { inviteLink, inviteMessage } from '../../lib/invite';
 import { useGroupStats, titleBadges } from '../../lib/useGroupStats';
 import { hostTable } from '../../core/hosting';
-import { monthName, periods, byKind, type Standing, league as leagueRows, MIN_NIGHTS, type LeagueRow, type LeagueSort } from '../../core/stats';
+import { rememberStatus } from '../../lib/greetings';
+import { primaryTitle, monthName, periods, byKind, type Standing, league as leagueRows, MIN_NIGHTS, type LeagueRow, type LeagueSort } from '../../core/stats';
 import { THEMES, EMBLEMS, type ThemeKey } from '../../lib/theme';
 import { TableSwatch } from '../../ui/TableArt';
 import { Screen, H1, Card, Txt, Num, Btn, Field, Seg, ErrorBar, Row, Badge, Back, RefreshBtn, useOnResume, ConfirmBtn, keep } from '../../ui/kit';
@@ -41,12 +42,14 @@ export default function Group() {
 
   const load = useCallback(async () => {
     const [g, p, gm, l] = await Promise.all([
-      supabase.from('groups').select('*').eq('id', id).single(),
+      supabase.from('groups').select('*').eq('id', id).maybeSingle(),
       supabase.from('players').select('id, display_name, role, status, is_guest, profile_id').eq('group_id', id).order('display_name'),
       supabase.from('games').select('*').eq('group_id', id).order('created_at', { ascending: false }),
       supabase.from('league_table').select('*').eq('group_id', id).order('net_total', { ascending: false }),
     ]);
-    if (g.error) return setErr(heError(g.error));
+    if (g.error) return setErr(heError(g.error)); // e.g. offline: what is on screen stays
+    if (!g.data) return setErr('הקבוצה לא נטענה. אולי אין לך גישה אליה, או שהחיבור נפל. לרענן ולנסות שוב');
+    setErr(null);
     setGroup(g.data);
     setPlayers((p.data ?? []) as Player[]);
     setGames((gm.data ?? []) as Game[]);
@@ -57,6 +60,12 @@ export default function Group() {
   useOnResume(useCallback(() => { void load(); void stats.reload(); }, [load, stats.reload]));
 
   const me = players.find(p => p.profile_id === userId);
+  // the next launch greets the player by his title in the group he looked at last
+  useEffect(() => {
+    if (!me || !stats.loaded) return;
+    const t = primaryTitle(stats.titles.get(me.id));
+    rememberStatus(t ? t.key : stats.nights.some(n => n.playerId === me.id) ? 'none' : 'new');
+  }, [me?.id, stats.loaded, stats.titles, stats.nights]); // eslint-disable-line react-hooks/exhaustive-deps
   const isAdmin = me?.role === 'admin';
   const frozen = !!group?.archived_at || !!group?.deleted_at;
   const canOpen = !frozen && (group?.banker_mode === 'opener_is_banker' || isAdmin);

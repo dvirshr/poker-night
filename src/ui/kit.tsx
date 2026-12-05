@@ -220,6 +220,17 @@ export function ErrorBar({ text, onClose }: { text: string | null; onClose: () =
   );
 }
 
+/** No connection: what the screen shows is the copy saved on this phone. Clears itself on the next good load. */
+export function OfflineBar({ since }: { since: string }) {
+  const t = new Date(since).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+  return (
+    <View accessibilityLiveRegion="polite" style={s.offline}>
+      <Txt weight="bold" size={15} color="#FFD9A0">אין חיבור לאינטרנט</Txt>
+      <Txt size={13} color="#F0D8B8">{`מוצג המצב האחרון שנשמר בטלפון (${t}). הנתונים שמורים בשרת, והמסך יתעדכן כשהחיבור יחזור.`}</Txt>
+    </View>
+  );
+}
+
 export const Row = ({ children, style }: { children: ReactNode; style?: ViewStyle }) => (
   <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, style]}>{children}</View>
 );
@@ -234,6 +245,7 @@ const s = StyleSheet.create({
   seg: { height: 40, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10, alignSelf: 'flex-start' },
   badge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+  offline: { backgroundColor: '#4A2E12', borderColor: C.acc, borderWidth: 1.5, borderRadius: 12, padding: 12, marginBottom: 12, gap: 2 },
   err: { backgroundColor: '#3A1F1F', borderColor: C.danger, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12, gap: 2 },
 });
 

@@ -75,6 +75,15 @@ export function titles(nights: Night[]): Map<string, Title[]> {
   return out;
 }
 
+/** Display order when a player holds several titles: the positive one always wins. */
+export const TITLE_PRIORITY: Title['key'][] = ['shark', 'hot', 'regular', 'rebuys', 'cold'];
+
+/** The one title shown in a player's status bubble (and used for his opening greeting). */
+export function primaryTitle(list: Title[] | undefined): Title | null {
+  if (!list?.length) return null;
+  return [...list].sort((a, b) => TITLE_PRIORITY.indexOf(a.key) - TITLE_PRIORITY.indexOf(b.key))[0];
+}
+
 export interface PlayerStats {
   nights: number;
   netTotal: number;

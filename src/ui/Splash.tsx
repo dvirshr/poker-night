@@ -1,23 +1,24 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Platform, StyleSheet } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet } from 'react-native';
 
 const ND = Platform.OS !== 'web'; // native driver on the phone; the web runs the same animation in JS
+const HOLD_MS = 3000; // greeting stays on screen ~3 s (whole opening ~4.2 s)
 import * as SplashScreen from 'expo-splash-screen';
 import { C } from '../lib/theme';
 import { Logo } from './brand';
-import { pickGreeting, rememberedName } from '../lib/greetings';
+import { greetingLine, pickGreeting, rememberedName } from '../lib/greetings';
 
 /**
- * Animated opening screen (about 1.6 s, no sound). Starts exactly where the native splash leaves off
- * (the logo, centred, on graphite), then: the logo settles, "דילר" rises in, and the whole screen fades
- * away to reveal the app. Shown once per launch.
+ * Animated opening screen (about 4 s, no sound). Starts exactly where the native splash leaves off
+ * (the logo, centred, on graphite), then: the logo settles, "דילר" rises in with the player's greeting,
+ * and the whole screen fades away to reveal the app. A tap skips the wait. Shown once per launch.
  */
 export function Splash({ ready, onDone }: { ready: boolean; onDone: () => void }) {
   const logo = useRef(new Animated.Value(0)).current;  // 0 → 1: settle up
   const word = useRef(new Animated.Value(0)).current;  // 0 → 1: wordmark in
   const out = useRef(new Animated.Value(1)).current;   // 1 → 0: fade away
   const intro = useRef(false);
-  const line = useRef({ name: rememberedName(), text: pickGreeting() }).current;
+  const line = useRef(greetingLine(pickGreeting(), rememberedName())).current;
   const readyRef = useRef(ready);
   readyRef.current = ready;
 
@@ -27,7 +28,7 @@ export function Splash({ ready, onDone }: { ready: boolean; onDone: () => void }
     Animated.sequence([
       Animated.timing(logo, { toValue: 1, duration: 520, easing: Easing.out(Easing.back(1.6)), useNativeDriver: ND }),
       Animated.timing(word, { toValue: 1, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: ND }),
-      Animated.delay(950), // half a second longer, to read the greeting
+      Animated.delay(HOLD_MS), // long enough to read the greeting; a tap skips it
     ]).start(() => { intro.current = true; if (readyRef.current) leave(); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -43,6 +44,11 @@ export function Splash({ ready, onDone }: { ready: boolean; onDone: () => void }
   const wordStyle = { fontFamily: 'SecularOne_400Regular', fontSize: 48, color: C.text, marginTop: 4, opacity: word, transform: [{ translateY: wordY }] } as object;
   const tagStyle = { fontFamily: 'Rubik_500Medium', fontSize: 17, color: C.acc, textAlign: 'center', paddingHorizontal: 28, marginTop: 6, opacity: word, transform: [{ translateY: tagY }] } as object;
   const left = useRef(false);
+  /** Tap: stop waiting for the greeting. If the app is not ready yet, leave as soon as it is. */
+  function skip() {
+    intro.current = true;
+    if (readyRef.current) leave();
+  }
   function leave() {
     if (left.current) return;
     left.current = true;
@@ -50,7 +56,8 @@ export function Splash({ ready, onDone }: { ready: boolean; onDone: () => void }
   }
 
   return (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', opacity: out }]}>
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, opacity: out }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="דילוג" onPress={skip} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={logoStyle}>
         <Logo size={112} />
       </Animated.View>
@@ -58,8 +65,9 @@ export function Splash({ ready, onDone }: { ready: boolean; onDone: () => void }
         דילר
       </Animated.Text>
       <Animated.Text maxFontSizeMultiplier={1.2} style={tagStyle}>
-        {line.name ? `${line.name}, ${line.text}` : line.text}
+        {line}
       </Animated.Text>
+      </Pressable>
     </Animated.View>
   );
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { titles, playerStats, monthly, monthName, type Night, type Transfer } from './stats.ts';
+import { titles, primaryTitle, playerStats, monthly, monthName, type Night, type Transfer } from './stats.ts';
 
 const n = (gameId: string, playedOn: string, playerId: string, net: number, totalIn = 100, rebuys = 0): Night =>
   ({ gameId, playedOn, closedAt: `${playedOn}T23:00:00Z`, playerId, name: playerId.toUpperCase(), totalIn, rebuys, net });
@@ -127,4 +127,14 @@ test('periods: month and calendar year, #1 by money and by wins (ties shared)', 
   const tie = periods([n('c1', '2026-03-01', 'x', 10), n('c1', '2026-03-01', 'y', -10), n('c2', '2026-03-08', 'y', 30), n('c2', '2026-03-08', 'x', -30)], [], 'month');
   assert.deepEqual(tie[0].winsKing.map(s => s.playerId), ['y', 'x']); // y first: more money
   assert.deepEqual(tie[0].moneyKing.map(s => s.playerId), ['y']);
+});
+
+test('primary title: positive beats negative, shark beats everything', () => {
+  const mk = (key: 'shark' | 'rebuys' | 'hot' | 'cold' | 'regular') => ({ key, emoji: '', label: key, why: '' });
+  assert.equal(primaryTitle(undefined), null);
+  assert.equal(primaryTitle([]), null);
+  assert.equal(primaryTitle([mk('cold'), mk('rebuys')])!.key, 'rebuys');
+  assert.equal(primaryTitle([mk('cold'), mk('hot'), mk('shark')])!.key, 'shark');
+  assert.equal(primaryTitle([mk('regular'), mk('hot')])!.key, 'hot');
+  assert.equal(primaryTitle([mk('cold')])!.key, 'cold');
 });

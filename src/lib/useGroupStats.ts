@@ -6,13 +6,16 @@ import { titles, type Night, type Transfer } from '../core/stats';
 export function useGroupStats(groupId: string) {
   const [nights, setNights] = useState<Night[]>([]);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [loaded, setLoaded] = useState(false); // true once the server answered (titles are real, not empty-by-default)
 
   const load = useCallback(async () => {
     const g = await supabase.from('games').select('id, played_on, closed_at, game_type').eq('group_id', groupId).eq('status', 'closed');
+    if (g.error) return; // offline: keep what we have
     const games = (g.data ?? []) as { id: string; played_on: string; closed_at: string | null; game_type: 'cash' | 'tournament' }[];
     if (!games.length) {
       setNights([]);
       setTransfers([]);
+      setLoaded(true);
       return;
     }
     const ids = games.map(x => x.id);
@@ -36,6 +39,7 @@ export function useGroupStats(groupId: string) {
       })),
     );
     setTransfers(((s.data ?? []) as any[]).map(r => ({ gameId: r.game_id, fromPlayerId: r.from_player_id, toPlayerId: r.to_player_id, amountIls: r.amount_ils })));
+    setLoaded(!t.error);
   }, [groupId]);
 
   useEffect(() => {
@@ -43,7 +47,7 @@ export function useGroupStats(groupId: string) {
   }, [load]);
 
   const titleMap = useMemo(() => titles(nights), [nights]);
-  return { nights, transfers, titles: titleMap, reload: load };
+  return { nights, transfers, titles: titleMap, loaded, reload: load };
 }
 
 export const titleBadges = (list: { emoji: string }[] | undefined) => (list ?? []).map(t => t.emoji).join(' ');

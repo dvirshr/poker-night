@@ -75,6 +75,7 @@ export function heError(e: unknown): string {
     [/Auth session missing|JWT expired|invalid.*token/i, 'הקישור לא תקף או שפג תוקפו. לבקש קישור חדש'],
     [/row-level security/i, 'אין הרשאה לפעולה הזו'],
     [/Failed to fetch|Network request failed/i, 'אין חיבור לשרת'],
+    [/Cannot coerce the result to a single JSON object|PGRST116/i, 'הנתונים לא נטענו. אולי החיבור נפל. לרענן ולנסות שוב'],
   ];
   for (const [re, he] of map) if (re.test(m)) return he;
   return m;

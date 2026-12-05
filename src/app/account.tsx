@@ -22,7 +22,7 @@ export default function Account() {
 
   useEffect(() => {
     if (!userId) return;
-    supabase.from('profiles').select('display_name').eq('id', userId).single()
+    supabase.from('profiles').select('display_name').eq('id', userId).maybeSingle()
       .then(({ data }) => setName(data?.display_name ?? ''));
   }, [userId]);
 

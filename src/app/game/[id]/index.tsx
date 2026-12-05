@@ -9,7 +9,7 @@ import { useGame, type Row as Entry } from '../../../lib/useGame';
 import { chipsToIls } from '../../../core/settle';
 import { C, ils, grp, grpInput, ungrp, THEMES, type ThemeKey } from '../../../lib/theme';
 import { Screen, Txt, Num, Btn, Card, Field, ErrorBar, LivePill, Badge, Row, Back, Loading, tap, ConfirmBtn, fitSize, keep } from '../../../ui/kit';
-import { rebuyWindowOpen, rebuyRuleText } from '../../../core/clock';
+import { rebuyWindowOpen, rebuyRuleText, rebuyCloseMs } from '../../../core/clock';
 import { useGroupAvatars } from '../../../lib/avatars';
 import { Avatar } from '../../../ui/Avatar';
 import { ClockBar } from '../../../ui/tournament';
@@ -199,6 +199,21 @@ export default function Table() {
       <ErrorBar text={g.error ? heError({ message: g.error }) : null} onClose={() => g.setError(null)} />
       <DealerDraw gameId={id} draws={g.draws} seats={g.seats} isBanker={g.isBanker} open={game.status === 'open'} onError={m => g.setError(m)} onDrawn={() => void g.reload()} />
       {tour && <ClockBar game={game} levels={g.levels} />}
+      {tour && game.status === 'open' && game.rebuy_policy !== 'all_night' && (() => {
+        // rebuy window on the table itself: open (and for how long) or closed
+        const close = rebuyCloseMs(game, g.levels);
+        const anchor = game.clock_anchor ? Date.parse(game.clock_anchor) : null;
+        const elapsed = anchor == null ? null : (game.clock_paused_at ? Date.parse(game.clock_paused_at) : Date.now()) - anchor;
+        const leftMin = close != null && elapsed != null ? Math.max(0, Math.ceil((close - elapsed) / 60_000)) : null;
+        const text = game.rebuy_policy === 'none' ? 'בטורניר הזה אין ריבאיים'
+          : !windowOpen ? (game.addon_ils ? 'חלון הריבאי נסגר · זמן תוספת (Add-on)' : 'חלון הריבאי נסגר')
+          : `${game.rebuy_policy === 'until_level' ? `ריבאי פתוח עד סוף רמה ${game.rebuy_until_level}` : `ריבאי פתוח ${game.rebuy_until_min} דקות`}${leftMin != null ? ` · עוד ${leftMin} דק׳` : ' · מתחיל עם השעון'}`;
+        return (
+          <View style={{ alignSelf: 'flex-start', marginBottom: 8, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, backgroundColor: windowOpen && game.rebuy_policy !== 'none' ? C.surf : '#3A2A2A', borderWidth: 1, borderColor: C.line }}>
+            <Txt size={13} weight="bold" color={windowOpen && game.rebuy_policy !== 'none' ? C.text : '#FFB3A8'}>{text}</Txt>
+          </View>
+        );
+      })()}
       {tour && (
         <Card style={{ marginBottom: 8, paddingVertical: 10, gap: 4 }}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -423,9 +438,9 @@ function PlayerSheet(p: {
         ) : (
           <View style={{ gap: 6 }}>
             <Txt color={C.neg}>{p.blocked}</Txt>
-            <ConfirmBtn kind="ghost" title={`ריבאי מעבר להגבלה · ${ils(p.quick[0] ?? p.buyIn)}`} confirmTitle="ריבאי מעבר להגבלה"
+            <ConfirmBtn kind="ghost" title={`ריבאי מעבר להגבלה · ${ils(p.buyIn)}`} confirmTitle="ריבאי מעבר להגבלה"
               message={`${p.blocked}. אפשר לרשום בכל זאת, כהחלטה של הבנקאי. הרישום יסומן ביומן כ"מעבר להגבלה" וכולם יראו אותו.`}
-              okTitle="לרשום" onConfirm={() => p.onOverride(p.quick[0] ?? p.buyIn)} />
+              okTitle="לרשום" onConfirm={() => p.onOverride(p.buyIn)} />
           </View>
         )
       ) : null}

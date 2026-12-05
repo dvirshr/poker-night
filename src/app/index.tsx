@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Platform } from 'react-native';
 import { UpdateBanner } from '../ui/UpdateBanner';
+import { WhatsNew } from '../ui/WhatsNew';
 import { Brand, IconBtn, Icon } from '../ui/brand';
 import { rememberName } from '../lib/greetings';
 import { Pressable } from 'react-native';
@@ -169,6 +170,7 @@ export default function Home() {
       <ErrorBar text={err} onClose={() => setErr(null)} />
       {offlineSince && <OfflineBar since={offlineSince} />}
       <UpdateBanner />
+      <WhatsNew />
       {retry && (
         <Card accent style={{ marginBottom: 12, gap: 4 }}>
           <Txt weight="bold" size={16}>{`השם "${me}" כבר תפוס בקבוצה`}</Txt>

@@ -9,6 +9,8 @@ import { useGame, type Row as Entry } from '../../../lib/useGame';
 import { chipsToIls } from '../../../core/settle';
 import { C, ils, THEMES, type ThemeKey } from '../../../lib/theme';
 import { Screen, Txt, Num, Btn, Card, Field, ErrorBar, LivePill, Badge, Row, Back, Loading, tap, ConfirmBtn, fitSize, keep } from '../../../ui/kit';
+import { useGroupAvatars } from '../../../lib/avatars';
+import { Avatar } from '../../../ui/Avatar';
 import { ClockBar } from '../../../ui/tournament';
 import { DealerDraw } from '../../../ui/DealerDraw';
 import { TableArt, TableSwatch } from '../../../ui/TableArt';
@@ -32,6 +34,7 @@ function KeepAwake() {
 export default function Table() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const g = useGame(id);
+  const avatars = useGroupAvatars(g.game?.group_id);
   const [width, setWidth] = useState(0);
   const [sheet, setSheet] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -102,8 +105,9 @@ export default function Table() {
         accessibilityLabel={`${s.display_name}, ${ils(t.totalIn)}`}
         style={[{ width: SEAT_W, height: SEAT_H, borderRadius: 14, backgroundColor: mine ? C.raised : C.surf, borderWidth: mine ? 2.5 : 1.5, borderColor: mine ? C.acc : C.line, alignItems: 'center', justifyContent: 'center', gap: 2, opacity: gone ? 0.55 : 1, borderStyle: gone ? 'dashed' : 'solid' }, style]}
       >
-        <Row style={{ gap: 4 }}>
-          <Txt weight="bold" size={14}>{s.display_name}</Txt>
+        <Row style={{ gap: 4, maxWidth: SEAT_W - 8 }}>
+          <Avatar avatar={avatars.get(pid) ?? null} size={22} />
+          <Txt weight="bold" size={14} numberOfLines={1} style={{ flexShrink: 1 }}>{s.display_name}</Txt>
           {t.rebuys > 0 && <Badge text={`×${t.rebuys + 1}`} />}
         </Row>
         <Row style={{ gap: 4 }}>

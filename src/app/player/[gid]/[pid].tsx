@@ -4,7 +4,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { useGroupStats } from '../../../lib/useGroupStats';
 import { useAuth } from '../../../lib/auth';
 import { supabase } from '../../../lib/supabase';
-import { playerStats, headToHead, byKind } from '../../../core/stats';
+import { playerStats, headToHead, byKind, primaryTitle } from '../../../core/stats';
+import { useGroupAvatars } from '../../../lib/avatars';
+import { PlayerCard as Face } from '../../../ui/Avatar';
 import { C, ils } from '../../../lib/theme';
 import { Screen, Txt, Num, Card, Row, Back, Loading, Seg } from '../../../ui/kit';
 
@@ -45,6 +47,7 @@ function NightBars({ trend }: { trend: { playedOn: string; net: number; cumulati
 export default function PlayerCard() {
   const { gid, pid } = useLocalSearchParams<{ gid: string; pid: string }>();
   const stats = useGroupStats(gid);
+  const avatars = useGroupAvatars(gid);
   const { userId } = useAuth();
   const [kind, setKind] = useState<'all' | 'cash' | 'tournament'>('all');
   const [myId, setMyId] = useState<string | null>(null);
@@ -81,9 +84,11 @@ export default function PlayerCard() {
   return (
     <Screen>
       <Back label="הקבוצה" to={`/group/${gid}`} />
-      <Txt size={28} weight="black">{name}</Txt>
+      <View style={{ alignItems: 'center', marginTop: 4 }}>
+        <Face avatar={avatars.get(pid) ?? null} name={name} title={primaryTitle(myTitles)} />
+      </View>
       {myTitles.length > 0 && (
-        <View style={{ gap: 2, marginTop: 4 }}>
+        <View style={{ gap: 2, marginTop: 10 }}>
           {myTitles.map(t => (
             <Txt key={t.key} size={14}>{`${t.emoji} ${t.label} · `}<Txt muted size={13}>{t.why}</Txt></Txt>
           ))}

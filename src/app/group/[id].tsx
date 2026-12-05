@@ -6,9 +6,11 @@ import { supabase, heError } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { C, ils, medal } from '../../lib/theme';
 import { inviteLink, inviteMessage } from '../../lib/invite';
-import { useGroupStats, titleBadges } from '../../lib/useGroupStats';
+import { useGroupStats } from '../../lib/useGroupStats';
 import { hostTable } from '../../core/hosting';
 import { rememberStatus } from '../../lib/greetings';
+import { useGroupAvatars } from '../../lib/avatars';
+import { Avatar, StatusPill } from '../../ui/Avatar';
 import { primaryTitle, monthName, periods, byKind, type Standing, league as leagueRows, MIN_NIGHTS, type LeagueRow, type LeagueSort } from '../../core/stats';
 import { THEMES, EMBLEMS, type ThemeKey } from '../../lib/theme';
 import { TableSwatch } from '../../ui/TableArt';
@@ -56,6 +58,7 @@ export default function Group() {
     setLeague((l.data ?? []) as League[]);
   }, [id]);
   const stats = useGroupStats(id);
+  const avatars = useGroupAvatars(id);
   useFocusEffect(useCallback(() => { void load(); void stats.reload(); }, [load, stats.reload]));
   useOnResume(useCallback(() => { void load(); void stats.reload(); }, [load, stats.reload]));
 
@@ -227,8 +230,12 @@ export default function Group() {
                   <Card onPress={() => router.push(`/player/${id}/${r.playerId}`)} accent={r.playerId === me?.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, opacity: r.qualified ? 1 : 0.55 }}>
                     <Row style={{ flex: 1, minWidth: 0 }}>
                       <Num weight="black" size={16} color={C.muted}>{r.qualified ? String(rank) : '–'}</Num>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Txt weight="bold">{`${r.name} ${titleBadges(stats.titles.get(r.playerId))}`}</Txt>
+                      <Avatar avatar={avatars.get(r.playerId) ?? null} size={40} />
+                      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                        <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+                          <Txt weight="bold">{r.name}</Txt>
+                          {(() => { const t = primaryTitle(stats.titles.get(r.playerId)); return t ? <StatusPill small title={t} /> : null; })()}
+                        </Row>
                         <Txt muted size={12}>{(kind === 'tournament'
                           ? [r.nights === 1 ? 'טורניר אחד' : `${r.nights} טורנירים`, `${r.wins} 🏆`, `${r.podiums} פודיומים`, `סה״כ ${ils(r.net, true)}`]
                           : [r.nights === 1 ? 'ערב אחד' : `${r.nights} ערבים`, r.wins === 1 ? 'נצחון אחד' : `${r.wins} נצחונות`, sort === 'total' ? `ממוצע ${ils(Math.round(r.avg), true)}` : `סה״כ ${ils(r.net, true)}`]
@@ -395,7 +402,13 @@ export default function Group() {
           {active.map(p => (
             <View key={p.id} style={{ gap: 6 }}>
               <Card onPress={() => router.push(`/player/${id}/${p.id}`)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 }}>
-                <Txt weight="bold">{`${p.display_name} ${titleBadges(stats.titles.get(p.id))}`}</Txt>
+                <Row style={{ flex: 1, minWidth: 0, gap: 10 }}>
+                  <Avatar avatar={avatars.get(p.id) ?? null} size={36} />
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Txt weight="bold" numberOfLines={1}>{p.display_name}</Txt>
+                    {(() => { const t = primaryTitle(stats.titles.get(p.id)); return t ? <StatusPill small title={t} /> : null; })()}
+                  </View>
+                </Row>
                 <Row>
                   {p.role === 'admin' && <Badge text="מנהל" />}
                   {!p.profile_id && <Badge text="אורח" />}

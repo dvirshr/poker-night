@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { supabase, heError, APP_VERSION } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
@@ -8,6 +8,9 @@ import { clearPendingInvite, APP_URL } from '../lib/invite';
 import { rememberName, forgetName } from '../lib/greetings';
 import { C } from '../lib/theme';
 import { Screen, Txt, Card, Back, Btn, ErrorBar, ConfirmBtn, Field, Seg } from '../ui/kit';
+import { myAvatar, setMyAvatar, pickMyPhoto, removeMyPhotos, type AvatarRef } from '../lib/avatars';
+import { Avatar, PlayerCard } from '../ui/Avatar';
+import { AVATARS } from '../ui/avatarArt';
 
 /** The signed-in person's own account: who am I, sign out, privacy, delete account. */
 export default function Account() {
@@ -19,6 +22,35 @@ export default function Account() {
   const [editName, setEditName] = useState<string | null>(null);
   const [allGroups, setAllGroups] = useState<'all' | 'account'>('all');
   const [renameNote, setRenameNote] = useState<string | null>(null);
+  const [avatar, setAvatar] = useState<AvatarRef>(null);
+  const [picking, setPicking] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+
+  useEffect(() => { if (userId) void myAvatar(userId).then(setAvatar); }, [userId]);
+
+  const chooseAvatar = async (ref: AvatarRef) => {
+    if (!userId || avatarBusy) return;
+    setErr(null);
+    setAvatarBusy(true);
+    const e = await setMyAvatar(userId, ref, avatar);
+    setAvatarBusy(false);
+    if (e) return setErr(heError({ message: e }));
+    setAvatar(ref);
+    setPicking(false);
+  };
+  const choosePhoto = async (source: 'library' | 'camera') => {
+    if (!userId || avatarBusy) return;
+    setErr(null);
+    setAvatarBusy(true);
+    try {
+      const ref = await pickMyPhoto(userId, avatar, source);
+      if (ref) { setAvatar(ref); setPicking(false); }
+    } catch (e: any) {
+      setErr(heError({ message: e?.message ?? String(e) }));
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!userId) return;
@@ -64,6 +96,7 @@ export default function Account() {
     setErr(null);
     if (unsynced > 0) { setErr('יש רישומים שעוד לא נשלחו לשרת. קודם להתחבר לרשת ולחכות שיישלחו.'); return; }
     setBusy(true);
+    if (userId) await removeMyPhotos(userId).catch(() => {}); // the photo goes with the account
     const { error } = await supabase.rpc('delete_account');
     if (error) { setBusy(false); setErr(heError(error)); return; }
     clearPendingInvite();
@@ -78,6 +111,34 @@ export default function Account() {
       <Back />
       <Txt size={26} weight="black" style={{ marginBottom: 12 }}>החשבון שלי</Txt>
       <ErrorBar text={err} onClose={() => setErr(null)} />
+      <Card style={{ gap: 10, marginBottom: 12, alignItems: 'center' }}>
+        <PlayerCard avatar={avatar} name={name || ' '} />
+        <Btn small kind="ghost" title={picking ? 'סגירה' : '✎ שינוי דמות או תמונה'} onPress={() => setPicking(!picking)} />
+        {picking && (
+          <View style={{ gap: 10, alignSelf: 'stretch' }}>
+            <Txt muted size={13}>בחר דמות, או העלה תמונה שלך. החברים בקבוצות שלך יראו אותה.</Txt>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+              {AVATARS.map(a => {
+                const on = avatar === `av:${a.key}`;
+                return (
+                  <Pressable key={a.key} accessibilityRole="button" accessibilityLabel={a.name} accessibilityState={{ selected: on }}
+                    disabled={avatarBusy} onPress={() => void chooseAvatar(`av:${a.key}`)}
+                    style={{ alignItems: 'center', gap: 2, width: 70, padding: 3, borderRadius: 14, borderWidth: 2, borderColor: on ? C.acc : 'transparent' }}>
+                    <Avatar avatar={`av:${a.key}`} size={58} />
+                    <Txt size={11} center>{a.name}</Txt>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Btn small title="📷 צילום" style={{ flex: 1 }} busy={avatarBusy} onPress={() => void choosePhoto('camera')} />
+              <Btn small title="🖼 מהגלריה" style={{ flex: 1 }} busy={avatarBusy} onPress={() => void choosePhoto('library')} />
+            </View>
+            {avatar && <Btn small kind="ghost" title="ללא דמות" disabled={avatarBusy} onPress={() => void chooseAvatar(null)} />}
+            <Txt muted size={11} center>התמונה נחתכת לריבוע ומוקטנת. רק אתה יכול להחליף או למחוק אותה.</Txt>
+          </View>
+        )}
+      </Card>
       <Card style={{ gap: 4, marginBottom: 12 }}>
         {editName == null ? (
           <>

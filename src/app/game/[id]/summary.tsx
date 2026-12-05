@@ -8,6 +8,8 @@ import { useGame, type Settlement } from '../../../lib/useGame';
 import { minTransfers, potPayouts, proportionalAdjustments } from '../../../core/settle';
 import { C, ils, medal } from '../../../lib/theme';
 import { Screen, Txt, Num, Btn, Card, ErrorBar, LivePill, Row, Back, Badge, Loading, RefreshBtn, ConfirmBtn } from '../../../ui/kit';
+import { useGroupAvatars } from '../../../lib/avatars';
+import { Avatar } from '../../../ui/Avatar';
 import { Fireworks } from '../../../ui/Fireworks';
 
 const CELEBRATED = 'poker.celebrated.v1';
@@ -24,6 +26,7 @@ const markCelebrated = (id: string) => {
 export default function Summary() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const g = useGame(id);
+  const avatars = useGroupAvatars(g.game?.group_id);
   const [busy, setBusy] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -156,6 +159,7 @@ export default function Summary() {
                 const h = [92, 64, 48][i];
                 return (
                   <View key={i} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+                    <Avatar avatar={avatars.get(t.playerId) ?? null} size={i === 0 ? 64 : 52} style={{ borderWidth: 3, borderColor: medal(i + 1) }} />
                     <Txt weight="bold" center>{nameOf(t.playerId)}{t.playerId === mine ? ' · אני' : ''}</Txt>
                     {tour && <Num weight="black" color={C.acc} center>{ils(t.totalOut)}</Num>}
                     <Num weight={tour ? 'regular' : 'black'} size={tour ? 12 : 15} color={t.net >= 0 ? C.pos : C.neg} center>{ils(t.net, true)}</Num>

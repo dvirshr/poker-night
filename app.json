@@ -67,6 +67,14 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 160
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "דילר צריך גישה לתמונות כדי שתבחר תמונת פרופיל.",
+          "cameraPermission": "דילר צריך גישה למצלמה כדי לצלם תמונת פרופיל.",
+          "microphonePermission": false
+        }
       ]
     ],
     "scheme": "pokernight",

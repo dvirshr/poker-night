@@ -6,7 +6,7 @@ import { supabase, heError } from '../../../lib/supabase';
 import { enqueue } from '../../../lib/queue';
 import { useGame } from '../../../lib/useGame';
 import { chipsToIls, proportionalAdjustments } from '../../../core/settle';
-import { C, ils } from '../../../lib/theme';
+import { C, ils, grp } from '../../../lib/theme';
 import { Screen, Txt, Num, Btn, Card, ErrorBar, LivePill, Row, Back, Loading, tap } from '../../../ui/kit';
 
 function KeepAwake() {
@@ -137,7 +137,7 @@ export default function Count() {
         <LivePill live={g.live} unsynced={g.unsynced} onRefresh={g.reload} />
       </Row>
       <Txt size={26} weight="black">ספירת צ׳יפים</Txt>
-      <Num muted size={13}>{`${ils(game.buy_in_ils)} = ${stack.toLocaleString('he-IL')} צ׳יפים`}</Num>
+      <Num muted size={13}>{`${ils(game.buy_in_ils)} = ${grp(stack)} צ׳יפים`}</Num>
       <ErrorBar text={g.error ? heError({ message: g.error }) : null} onClose={() => g.setError(null)} />
       {tabs}
       {progress}
@@ -168,7 +168,7 @@ export default function Count() {
         existing ? (
           <Card style={{ alignItems: 'center', gap: 8 }}>
             <Txt weight="bold">{curName}</Txt>
-            <Num size={34} weight="black" center>{`${(existing.chips_count ?? 0).toLocaleString('he-IL')} צ׳יפים`}</Num>
+            <Num size={34} weight="black" center>{`${grp(existing.chips_count ?? 0)} צ׳יפים`}</Num>
             <Num size={20} weight="black" color={C.acc} center>{`= ${ils(existing.amount_ils)}`}</Num>
             <Btn small kind="ghost" title="ספירה מחדש" onPress={() => enqueue({ game_id: id, player_id: cur, type: 'reversal', amount_ils: existing.amount_ils, reverses_entry_id: existing.id })} />
           </Card>
@@ -180,7 +180,7 @@ export default function Count() {
                 <Txt muted>{` · נכנס ${ils(curT.totalIn)}`}</Txt>
               </Txt>
               <Row style={{ alignItems: 'baseline' }}>
-                <Num size={48} weight="black">{chips.toLocaleString('he-IL')}</Num>
+                <Num size={48} weight="black">{grp(chips)}</Num>
                 <Txt muted>צ׳יפים</Txt>
               </Row>
               <Num size={20} weight="black" color={C.acc} center>{`= ${ils(value)}`}</Num>

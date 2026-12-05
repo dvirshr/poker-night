@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { supabase } from '../../../lib/supabase';
 import { useGame, type Row as Entry } from '../../../lib/useGame';
-import { C, ils } from '../../../lib/theme';
+import { C, ils, grp } from '../../../lib/theme';
 import { Screen, Txt, Num, Card, Row, Back, Seg, LivePill, Badge, Loading } from '../../../ui/kit';
 
 const label: Record<Entry['type'], string> = {
@@ -43,7 +43,7 @@ export default function GameLog() {
       return `ביטול ${t ? `${label[t.type]} ${ils(t.amount_ils)}` : ''}`;
     }
     if (r.type === 'cash_out') {
-      const chips = r.chips_count != null ? `${r.chips_count.toLocaleString('he-IL')} צ׳יפים = ` : '';
+      const chips = r.chips_count != null ? `${grp(r.chips_count)} צ׳יפים = ` : '';
       return `${r.note?.includes('יציאה') ? 'יציאה מהשולחן' : 'ספירה'} · ${chips}${ils(r.amount_ils)}`;
     }
     if (r.type === 'adjustment') return `איזון ${ils(r.amount_ils, true)}`;

@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { supabase, heError } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
-import { C, ils } from '../../lib/theme';
+import { C, ils, grp, grpInput, ungrp } from '../../lib/theme';
 import { Screen, H1, Card, Txt, Num, Btn, Field, Seg, ErrorBar, Row, Back, tap } from '../../ui/kit';
 import { BlindEditor, PayoutEditor, levelsValid, payoutValid } from '../../ui/tournament';
 import { autoStructure, paceInfo, suggestedPayout, type Level } from '../../core/clock';
@@ -36,7 +36,7 @@ export default function NewGame() {
   const [lvlMin, setLvlMin] = useState(20);
   const [autoLv, setAutoLv] = useState(true); // off once the banker edits a level by hand
   const [payout, setPayout] = useState<number[] | null>(null); // null = follow the number of players
-  const [tStack, setTStack] = useState('5000');
+  const [tStack, setTStack] = useState('5,000');
   const [hosting, setHosting] = useState<{ on: boolean; rotation: string[] }>({ on: false, rotation: [] });
   const [host, setHost] = useState<string>(''); // '' = no host
 
@@ -75,7 +75,7 @@ export default function NewGame() {
         if ([50, 100, 120, 150, 200, 300].includes(L.buy_in_ils)) setBuyIn(L.buy_in_ils);
         else setCustom(String(L.buy_in_ils));
         setType(L.game_type);
-        if (L.game_type === 'cash' && L.start_stack_chips && L.start_stack_chips !== L.buy_in_ils * 10) setChipsPerBuyIn(String(L.start_stack_chips));
+        if (L.game_type === 'cash' && L.start_stack_chips && L.start_stack_chips !== L.buy_in_ils * 10) setChipsPerBuyIn(grp(L.start_stack_chips));
         setSettle(L.settlement_mode);
         setPolicy(L.rebuy_policy === 'none' ? 'none' : 'all_night');
         setMaxRebuys(L.max_rebuys);
@@ -90,7 +90,7 @@ export default function NewGame() {
         .order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (lt.data) {
         const T = lt.data as { id: string; start_stack_chips: number | null; payout_pct: number[] | null };
-        if (T.start_stack_chips) setTStack(String(T.start_stack_chips));
+        if (T.start_stack_chips) setTStack(grp(T.start_stack_chips));
         if (T.payout_pct) setPayout(T.payout_pct);
       }
     })();
@@ -98,7 +98,7 @@ export default function NewGame() {
 
   const amount = custom ? parseInt(custom, 10) || 0 : buyIn;
   const tour = type === 'tournament';
-  const stack = tour ? parseInt(tStack, 10) || 0 : parseInt(chipsPerBuyIn, 10) || amount * 10;
+  const stack = tour ? ungrp(tStack) : ungrp(chipsPerBuyIn) || amount * 10;
   const split = payout ?? suggestedPayout(picked.length);
   // blinds follow the game: stack, players, rebuys and the planned length
   useEffect(() => {
@@ -180,17 +180,17 @@ export default function NewGame() {
       />
       <Field label="או סכום אחר (₪)" value={custom} onChangeText={t => setCustom(t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="למשל 80" />
       {tour ? (
-        <Field label="צ׳יפים בתחילת הטורניר (וגם בכל ריבאי)" value={tStack} onChangeText={t => setTStack(t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="5000" />
+        <Field label="צ׳יפים בתחילת הטורניר (וגם בכל ריבאי)" value={tStack} onChangeText={t => setTStack(grpInput(t))} keyboardType="number-pad" placeholder="5,000" />
       ) : (
         <>
           <Field
-            label={`צ׳יפים לכל כניסה (ברירת מחדל ${(amount * 10).toLocaleString('he-IL')})`}
+            label={`צ׳יפים לכל כניסה (ברירת מחדל ${grp(amount * 10)})`}
             value={chipsPerBuyIn}
-            onChangeText={t => setChipsPerBuyIn(t.replace(/\D/g, ''))}
+            onChangeText={t => setChipsPerBuyIn(grpInput(t))}
             keyboardType="number-pad"
-            placeholder={String(amount * 10)}
+            placeholder={grp(amount * 10)}
           />
-          <Txt muted size={12} style={{ marginTop: -8, marginBottom: 14 }}>{`${stack.toLocaleString('he-IL')} צ׳יפים = ${ils(amount)}`}</Txt>
+          <Txt muted size={12} style={{ marginTop: -8, marginBottom: 14 }}>{`${grp(stack)} צ׳יפים = ${ils(amount)}`}</Txt>
         </>
       )}
 
@@ -219,7 +219,7 @@ export default function NewGame() {
             <Txt weight="bold" size={14}>{autoLv ? '✓ מחושב לפי הערב' : 'מבנה ידני'}</Txt>
             <Txt size={13}>{`פתיחה ${levels[0] ? blinds(levels[0].small_blind, levels[0].big_blind) : ''} · ${pace.startDepth} ביג לכל שחקן`}</Txt>
             {pace.atEnd && <Txt size={13}>{`אחרי ${hours} שעות: ${blinds(pace.atEnd.small_blind, pace.atEnd.big_blind)} · הסטאקים קצרים והטורניר נסגר`}</Txt>}
-            <Txt muted size={12}>{`לפי ${Math.max(2, picked.length)} שחקנים × ${stack.toLocaleString('he-IL')} צ׳יפים${policy === 'all_night' ? ' + ריבאיים' : ''}. משתנה אוטומטית כשמשנים שחקנים, צ׳יפים או זמן.`}</Txt>
+            <Txt muted size={12}>{`לפי ${Math.max(2, picked.length)} שחקנים × ${grp(stack)} צ׳יפים${policy === 'all_night' ? ' + ריבאיים' : ''}. משתנה אוטומטית כשמשנים שחקנים, צ׳יפים או זמן.`}</Txt>
             {!autoLv && <Btn small kind="ghost" title="↻ חזרה לחישוב לפי הערב" style={{ marginTop: 6 }} onPress={() => setAutoLv(true)} />}
           </Card>
           <BlindEditor hideQuick levels={levels} onChange={l => { setAutoLv(false); setLevels(l); }} />

@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import * as N from 'expo-notifications';
 import * as IntentLauncher from 'expo-intent-launcher';
 import type { Level } from '../core/clock';
+import { grp } from './theme';
 
 export const alertsSupported = true;
 
@@ -49,7 +50,7 @@ export async function syncBlindAlerts(gameId: string, gameName: string, upcoming
       identifier: `blind-${gameId}-${u.level.level_no}`,
       content: {
         title: `⏫ עולים בליינדים · רמה ${u.level.level_no}`,
-        body: `\u2066${u.level.small_blind.toLocaleString('he-IL')} / ${u.level.big_blind.toLocaleString('he-IL')}\u2069 · ${gameName}`,
+        body: `\u2066${grp(u.level.small_blind)} / ${grp(u.level.big_blind)}\u2069 · ${gameName}`,
         sound: 'default',
         priority: N.AndroidNotificationPriority.MAX,
         data: { url: `/game/${gameId}/clock` },

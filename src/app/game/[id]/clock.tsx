@@ -7,7 +7,7 @@ import { supabase, heError } from '../../../lib/supabase';
 import { useGame } from '../../../lib/useGame';
 import { useClock, clockActions, useAlertPref, useBlindAlertsSync } from '../../../lib/useClock';
 import { mmss, averageStackBB, type Level } from '../../../core/clock';
-import { C, blinds } from '../../../lib/theme';
+import { C, blinds, grp } from '../../../lib/theme';
 import { Screen, Txt, Num, Btn, Card, ErrorBar, LivePill, Row, Back, Loading } from '../../../ui/kit';
 import { BlindEditor, levelsValid } from '../../../ui/tournament';
 import { IS_PLAY } from '../../../lib/variant';
@@ -95,7 +95,7 @@ export default function Clock() {
             return (
               <Card style={{ alignItems: 'center', marginBottom: 14, gap: 2 }}>
                 <Txt muted size={13} center>{`סטאק ממוצע · ${alive} שחקנים במשחק`}</Txt>
-                <Num weight="black" size={26} center color={tone}>{`${Math.round((entries * stack) / Math.max(alive, 1)).toLocaleString('he-IL')} · ${avg} ביג`}</Num>
+                <Num weight="black" size={26} center color={tone}>{`${grp(Math.round((entries * stack) / Math.max(alive, 1)))} · ${avg} ביג`}</Num>
                 <Txt muted size={12} center>{avg <= 10 ? 'סטאקים קצרים: אפשר להאט (+דקות)' : avg >= 40 ? 'עמוק: אפשר להאיץ (רמה הבאה)' : 'קצב תקין'}</Txt>
               </Card>
             );

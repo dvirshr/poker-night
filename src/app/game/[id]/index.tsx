@@ -7,7 +7,7 @@ import { enqueue } from '../../../lib/queue';
 import { useKeyboardInset } from '../../../lib/useKeyboardInset';
 import { useGame, type Row as Entry } from '../../../lib/useGame';
 import { chipsToIls } from '../../../core/settle';
-import { C, ils, THEMES, type ThemeKey } from '../../../lib/theme';
+import { C, ils, grp, grpInput, ungrp, THEMES, type ThemeKey } from '../../../lib/theme';
 import { Screen, Txt, Num, Btn, Card, Field, ErrorBar, LivePill, Badge, Row, Back, Loading, tap, ConfirmBtn, fitSize, keep } from '../../../ui/kit';
 import { useGroupAvatars } from '../../../lib/avatars';
 import { Avatar } from '../../../ui/Avatar';
@@ -377,7 +377,7 @@ function PlayerSheet(p: {
   const [leaving, setLeaving] = useState(false);
   const [chips, setChips] = useState('');
   useEffect(() => { if (!p.open) { setLeaving(false); setChips(''); } }, [p.open]);
-  const n = parseInt(chips, 10);
+  const n = chips ? ungrp(chips) : NaN;
   const value = Number.isFinite(n) ? chipsToIls(n, p.buyIn, p.stack) : 0;
   const reversed = new Set(p.entries.filter(e => e.type === 'reversal').map(e => e.reverses_entry_id));
   const live = p.entries.filter(e => e.type !== 'reversal' && !reversed.has(e.id));
@@ -419,7 +419,7 @@ function PlayerSheet(p: {
             <Txt weight="bold">{p.counting ? 'ספירת צ׳יפים' : 'יציאה מהשולחן'}</Txt>
             <Row style={{ alignItems: 'flex-end' }}>
               <View style={{ flex: 1 }}>
-                <Field label="כמה צ׳יפים יש לו עכשיו" value={chips} onChangeText={t => setChips(t.replace(/\D/g, '').slice(0, 7))} keyboardType="number-pad" autoFocus
+                <Field label="כמה צ׳יפים יש לו עכשיו" value={chips} onChangeText={t => setChips(grpInput(t))} keyboardType="number-pad" autoFocus
                   returnKeyType="done" onSubmitEditing={() => { if (chips !== '') p.onLeave(n); }} />
               </View>
               <Num weight="black" size={20} color={C.acc} style={{ marginBottom: 22 }}>{`= ${ils(value)}`}</Num>
@@ -440,7 +440,7 @@ function PlayerSheet(p: {
         {live.length === 0 && <Txt muted size={13}>אין רישומים</Txt>}
         {live.map(e => (
           <Row key={e.id} style={{ justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
-            <Txt size={14}>{`${e.type === 'cash_out' ? 'יציאה' : typeLabel[e.type]} · ${e.type === 'cash_out' && e.chips_count != null ? `${e.chips_count.toLocaleString('he-IL')} צ׳יפים = ` : ''}${ils(e.amount_ils)}${e.pending ? ' · שומר…' : ''}`}</Txt>
+            <Txt size={14}>{`${e.type === 'cash_out' ? 'יציאה' : typeLabel[e.type]} · ${e.type === 'cash_out' && e.chips_count != null ? `${grp(e.chips_count)} צ׳יפים = ` : ''}${ils(e.amount_ils)}${e.pending ? ' · שומר…' : ''}`}</Txt>
             <Btn small kind="danger" title="ביטול" style={{ height: 36, paddingHorizontal: 12 }} onPress={() => p.onReverse(e)} />
           </Row>
         ))}

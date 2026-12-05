@@ -28,8 +28,18 @@ export const F = {
 
 export const medal = (place: number) => (place === 1 ? C.gold : place === 2 ? C.silver : place === 3 ? C.bronze : C.raised);
 
+/** Whole number with a thousands separator: 12500 -> "12,500". Not via Intl (some phones' engines skip the separator). */
+export const grp = (n: number) => String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** For a number field: keeps digits only and shows them with separators. */
+export const grpInput = (text: string, maxDigits = 7) => {
+  const d = text.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, maxDigits);
+  return d ? grp(Number(d)) : '';
+};
+/** The number typed in a separated field. */
+export const ungrp = (text: string) => parseInt(text.replace(/\D/g, '') || '0', 10);
+
 export const ils = (n: number, signed = false) => {
-  const s = Math.abs(n).toLocaleString('he-IL');
+  const s = grp(Math.abs(n));
   const sign = signed ? (n > 0 ? '+' : n < 0 ? '−' : '') : n < 0 ? '−' : '';
   // a signed amount is isolated left-to-right so "+160 ₪" never renders as "₪ 160+" inside Hebrew text
   return sign ? `\u2066${sign}${s} ₪\u2069` : `${s} ₪`;
@@ -68,7 +78,7 @@ export const EMBLEMS = ['♠️', '♥️', '♦️', '♣️', '🦈', '🐺', 
 
 /** Keeps "50 / 100" in reading order inside Hebrew text (otherwise it shows as "100 / 50"). */
 export const ltr = (t: string) => `\u2066${t}\u2069`;
-export const blinds = (sb: number, bb: number) => ltr(`${sb.toLocaleString('he-IL')} / ${bb.toLocaleString('he-IL')}`);
+export const blinds = (sb: number, bb: number) => ltr(`${grp(sb)} / ${grp(bb)}`);
 
 /** Personal table look on this phone; null = the group's choice. */
 const MY_THEME = 'poker.myTheme.v1';
